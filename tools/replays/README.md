@@ -160,3 +160,14 @@ room: FLUTE.MOV plays and the hub opens.
 go run ./tools/courtsave -from=bin/saves/ballsacks.rtd -set=hub -scene="Scene G4" -point=6,3,3 -hand=flute -room=flute -out=bin/hub-flute.json
 go run . --silent --debug --work=bin/ --load=bin/hub-flute.json --silent-script=tools/replays/flute-puzzle.json
 ```
+
+`day4-openfight.json` checks the day-4 clock-2 kid-gang fight. The save is night town (nite.set) on day 4, clock 1,
+phase 1, standing on Scene G7 facing south. Walking into Scene G8 runs the night town's openscene, which calls
+advanceday (its day 4, clock 1, phase 1 case). The advance moves to day 4 clock 2 and town.set, then runs the town
+set's openfight(), which sets fighton and fightphase and sets up the kid gang. The replay asserts fighton 1, fightphase 1
+and the town set.
+
+```bash
+go run ./tools/courtsave -from=bin/saves/ballsacks.rtd -set=nite -scene="Scene G7" -point=6,6,2 -clock=1 -day=4 -phase=1 -out=bin/openfight-day4.json
+go run . --silent --debug --work=bin/ --load=bin/openfight-day4.json --silent-script=tools/replays/day4-openfight.json
+```

@@ -25,6 +25,7 @@ func main() {
 	hand := flag.String("hand", "", "hold this inventory item in hand and give it to the player (for example mask, for the mine puzzle)")
 	room := flag.String("room", "", "next underground room the hub's arch enters: flute, mine, snake or tbird (the sundial's exit sets it)")
 	day := flag.Int("day", 1, "game day; the scripts read it from the day global, so courtsave sets both")
+	phase := flag.Int("phase", -1, "story phase, set on the save's phase fields and the phase script global (-1 keeps the source save's)")
 	clock := flag.Int("clock", 1, "game clock; 3 is night, which opens nitecour when the set is night")
 	point := flag.String("point", "2,4,2", "world point as direction,scene,facing (1 north, 2 south, 3 east, 4 west)")
 	flag.Parse()
@@ -48,6 +49,10 @@ func main() {
 	// top-level fields, so both are set here.
 	setIntGlobal(&progress, "day", int32(*day))
 	setIntGlobal(&progress, "clock", int32(*clock))
+	if *phase >= 0 {
+		progress.Phase, progress.GamePhase = int16(*phase), int16(*phase)
+		setIntGlobal(&progress, "phase", int32(*phase))
+	}
 	progress.TownReturnScene = "Scene G8"
 	if *path6 != "" && len(progress.ScriptContextPages) == 9 {
 		progress.ScriptContextPages[6] = []byte(*path6)

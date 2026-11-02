@@ -4453,6 +4453,27 @@ func run() error {
 				if err := runInitProps(); err != nil {
 					log.Printf("initprops after advanceday: %v", err)
 				}
+				// NEW.FLT's day 4 clock 2 case runs sendtoset(openfight()) after initall("town", "town.set").
+				// The advance usually runs inside the task that raised it, so openfight waits for that
+				// task to finish rather than re-entering the interpreter.
+				if route.OpenFight {
+					openFight := func() {
+						if err := raiseSetEvent(true, "openfight()"); err != nil {
+							log.Printf("openfight after advanceday: %v", err)
+						}
+					}
+					if scriptTask != nil {
+						previous := scriptTaskDone
+						scriptTaskDone = func() {
+							if previous != nil {
+								previous()
+							}
+							openFight()
+						}
+					} else {
+						openFight()
+					}
+				}
 			}()
 			sceneName, direction := route.ViewName, route.Direction
 			if sceneName == "" {
