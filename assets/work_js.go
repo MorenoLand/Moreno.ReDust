@@ -9,6 +9,9 @@ import (
 	"syscall/js"
 )
 
+// FindWorkspace reads the game from the assets folder beside the page.
+func FindWorkspace(work string, _ bool) (Workspace, error) { return NewWorkspace(work) }
+
 func NewWorkspace(work string) (Workspace, error) {
 	_ = work
 	var cacheMu sync.Mutex

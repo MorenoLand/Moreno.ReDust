@@ -2,7 +2,7 @@ ReDust is a Go and Ebitengine port of the engine behind the 1995 adventure game 
 
 ## Game data
 
-Original game assets are not included. Place legally obtained files in `bin/assets/`, preserving their original relative paths. A different work directory can be selected with `-work`; assets are read from its `assets` child and saved games go to its `saves` child. See [assets/README.md](assets/README.md).
+Original game assets are not included. Place legally obtained files in an `assets` folder, preserving their original relative paths. The game looks for it beside the program, in the current folder and in `bin/`, and keeps saved games in a `saves` folder next to it. If there is none, it asks for the folder with the original files, remembers it, and keeps saved games in your user settings folder under `ReDust`. See [assets/README.md](assets/README.md).
 
 ## Run
 
@@ -12,7 +12,7 @@ go run .
 
 | Flag | Meaning |
 | --- | --- |
-| `-work=dir` | Work directory, `bin` by default |
+| `-work=dir` | Use the `assets` and `saves` folders in this folder |
 | `-load=file.rtd` | Start from a saved game |
 | `-silent-script=file.json` | Run a replay without a window or sound |
 | `-debug` | Log diagnostics |

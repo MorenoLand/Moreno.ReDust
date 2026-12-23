@@ -20,7 +20,7 @@ import (
 const audioRate = 44100
 
 func run() error {
-	work := flag.String("work", "bin", "work directory; assets are read from its assets child and games are saved in its saves child")
+	work := flag.String("work", "", "folder that holds assets and saves; found or asked for when left out")
 	debug := flag.Bool("debug", false, "log diagnostics")
 	replay := flag.String("silent-script", "", "run a JSON file of actions without a window or sound")
 	load := flag.String("load", "", "saved game to start from")
@@ -30,9 +30,9 @@ func run() error {
 		audio.SetReplayClock(native.NativeTickMilliseconds)
 		audio.SetOutputMuted(true)
 	}
-	workspace, err := assets.NewWorkspace(*work)
+	workspace, err := assets.FindWorkspace(*work, *replay == "")
 	if err != nil {
-		return fmt.Errorf("initialize work directory: %w", err)
+		return fmt.Errorf("open the game folder: %w", err)
 	}
 	workspace.ResourceCacheRegistry().SetMemoryStatus(scripts.HostMemoryStatus)
 	boot, err := workspace.OpenResourceCache("BOOTFILE")
