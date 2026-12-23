@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"image"
 	"strings"
@@ -266,17 +265,25 @@ func (r *Runtime) environment() scripts.GameHostEnv {
 		EndBall: func(name, message string) (uint16, error) {
 			return r.send(fmt.Sprintf("sendtoprop(%q,endball(%q))", name, message)), nil
 		},
-		Frame:    func() int32 { return r.passes },
-		ShiftKey: func() bool { return r.input.held("shift") },
-		Heading:  render.NativeActorHeadingToPoint,
-		Vector: func(heading, length int16) (dx, dy int16) {
-			step, _ := render.NativeDirectionVector(heading, length)
-			return step[0], step[1]
+		Frame:       func() int32 { return r.passes },
+		ShiftKey:    func() bool { return r.input.held("shift") },
+		Heading:     render.NativeActorHeadingToPoint,
+		Vector:      render.NativeDirectionVector,
+		Palette:     livePalette{r},
+		FileExists:  func(name string) bool { _, status, err := r.find(name); return err == nil && status == 0 },
+		Program:     r.program,
+		Distance:    r.distance,
+		CacheCounts: r.workspace.ResourceCacheRegistry().RowCounts,
+		PropShop:    func(name string) string { return r.propSources[strings.ToLower(name)].shop },
+		PuppetScripts: func() (names []string, open bool) {
+			if r.puppet == nil {
+				return nil, false
+			}
+			for _, script := range r.puppet.file.Scripts {
+				names = append(names, script.Name)
+			}
+			return names, true
 		},
-		Palette:      livePalette{r},
-		FileExists:   func(name string) bool { _, status, err := r.find(name); return err == nil && status == 0 },
-		Program:      r.program,
-		Distance:     r.distance,
 		PropInstance: r.propInstance,
 		PropViewListed: func(prop, view string) (bool, bool) {
 			source, known := r.propSources[strings.ToLower(prop)]
@@ -598,5 +605,3 @@ func (r *Runtime) pluginValue(call *scripts.ScriptCall) (scripts.Record, int, ui
 	record, status, err := call.Interpreter.Record(text(checkersMove(args[1].Text, int(args[2].Int), args[3].Int != 0)))
 	return record, used, status, err
 }
-
-var errNoSave = errors.New("saving is not available")

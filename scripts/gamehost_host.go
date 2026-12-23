@@ -140,10 +140,7 @@ func (h *GameHost) hostValue(name string, call *ScriptCall) (Record, int, uint16
 		if status != 0 {
 			return Record{}, 0, status, true, nil
 		}
-		if h.Env.FreeMemory == nil {
-			return Record{}, 0, 0, true, fmt.Errorf("%w: freemem has no memory reading", ErrHostOpcodeUnimplemented)
-		}
-		pageFile, virtual, totalPhysical := h.Env.FreeMemory()
+		pageFile, virtual, totalPhysical := HostMemoryStatus()
 		return Record{Kind: 4, Data: assets.NativeAvailableMemory(pageFile, virtual, totalPhysical)}, consumed, 0, true, nil
 	case "machinespeed":
 		// machinespeed is FUN_00415750, value 20066. It takes no arguments.
@@ -159,10 +156,7 @@ func (h *GameHost) hostValue(name string, call *ScriptCall) (Record, int, uint16
 		if status != 0 {
 			return Record{}, 0, status, true, nil
 		}
-		if h.Env.ProcessorType == nil {
-			return Record{}, 0, 0, true, fmt.Errorf("%w: machinespeed has no processor type", ErrHostOpcodeUnimplemented)
-		}
-		return Record{Kind: 4, Data: h.Env.ProcessorType()}, consumed, 0, true, nil
+		return Record{Kind: 4, Data: HostProcessorType()}, consumed, 0, true, nil
 	case "cacheinfo":
 		// cacheinfo is FUN_00416F10, value 20082. It returns 0x28 with no set open
 		// (DAT_00459A24, the SetRect gate) before it evaluates its argument.
@@ -174,39 +168,6 @@ func (h *GameHost) hostValue(name string, call *ScriptCall) (Record, int, uint16
 		}
 		record, consumed, status, err := h.cacheInfo(call)
 		return record, consumed, status, true, err
-	case "tick":
-		// tick is FUN_00415E60, value 20008. FUN_0042B700 pumps the messages
-		// (FUN_0042BD80, not reproduced) and returns timeGetTime() * 3 / 50 as a
-		// dword, which is NativeFrameUnits(NativeTickMilliseconds()), the clock
-		// Env.Ticks reads. The result is a number with status 0. The handler
-		// consumes no arguments, so the call is "(" and ")" only.
-		if !hostOpen(call) {
-			return Record{}, 0, ScriptStatusMalformed, true, nil
-		}
-		if h.Env.Ticks == nil {
-			return Record{}, 0, 0, true, fmt.Errorf("%w: tick has no clock", ErrHostOpcodeUnimplemented)
-		}
-		consumed, status := hostClose(call)
-		if status != 0 {
-			return Record{}, 0, status, true, nil
-		}
-		return Record{Kind: 4, Data: h.Env.Ticks()}, consumed, 0, true, nil
-	case "button":
-		// button is FUN_00415DF0, value 20005. FUN_0042C7C0 pumps the messages (not
-		// reproduced) and returns GetKeyState(VK_LBUTTON) < 0, so the result is a
-		// type-2 boolean that is true while the left button is down. The handler
-		// consumes no arguments, so the call is "(" and ")" only.
-		if !hostOpen(call) {
-			return Record{}, 0, ScriptStatusMalformed, true, nil
-		}
-		if h.Env.LeftButton == nil {
-			return Record{}, 0, 0, true, fmt.Errorf("%w: button has no mouse state", ErrHostOpcodeUnimplemented)
-		}
-		consumed, status := hostClose(call)
-		if status != 0 {
-			return Record{}, 0, status, true, nil
-		}
-		return Record{Kind: 2, Data: boolWord(h.Env.LeftButton())}, consumed, 0, true, nil
 	case "commandkey":
 		// commandkey is FUN_00416C20, value 20060. It takes no arguments. Its
 		// handler zeroes the consumed count and returns FUN_0042EB80(), which is
@@ -305,9 +266,6 @@ func (h *GameHost) cacheInfo(call *ScriptCall) (Record, int, uint16, error) {
 	}
 	if value.Int == 2 || value.Int == 3 {
 		return Record{}, 0, 0, fmt.Errorf("%w: cacheinfo(%d) sums native heap blocks", ErrHostOpcodeUnimplemented, value.Int)
-	}
-	if h.Env.CacheCounts == nil {
-		return Record{}, 0, 0, fmt.Errorf("%w: cacheinfo has no cache counts", ErrHostOpcodeUnimplemented)
 	}
 	nodes, referenced, unreferenced := h.Env.CacheCounts()
 	count := nodes

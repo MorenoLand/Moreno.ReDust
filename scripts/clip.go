@@ -76,38 +76,6 @@ func (r Rect) Width() int32 { return int32(r.Right) - int32(r.Left) }
 // Height is the rectangle's extent in y, negative for an inverted one.
 func (r Rect) Height() int32 { return int32(r.Bottom) - int32(r.Top) }
 
-// ClipRect reproduces FUN_0042E230. It returns the intersection and whether it is
-// non-empty, and **writes a zeroed rectangle on the failure path**, which is what the
-// reference does and what a caller can rely on when it discards the geometry.
-func ClipRect(a, b Rect) (Rect, bool) {
-	// The intersection's lower bounds are the maxima and its upper bounds the minima.
-	result := Rect{
-		Left:   a.Left,
-		Top:    a.Top,
-		Right:  b.Right,
-		Bottom: b.Bottom,
-	}
-	if b.Left > result.Left {
-		result.Left = b.Left
-	}
-	if b.Top > result.Top {
-		result.Top = b.Top
-	}
-	if a.Right < result.Right {
-		result.Right = a.Right
-	}
-	if a.Bottom < result.Bottom {
-		result.Bottom = a.Bottom
-	}
-	// **Both tests are strict**, so a zero-area overlap is empty and so is an edge
-	// that merely touches.
-	if result.Left < result.Right && result.Top < result.Bottom {
-		return result, true
-	}
-	// The failure path zeroes the whole out-parameter rather than leaving it.
-	return Rect{}, false
-}
-
 // **The clipper cannot answer a point query, and that is a real architectural fact
 // rather than a gap in the conversion.** Its emptiness test is `x0 < x1 && y0 < y1` —
 // an **area** test — so a degenerate rectangle of zero width has zero area and is
@@ -135,19 +103,6 @@ const (
 	// clipper's strict area test always reports empty.
 	PointAsRectQuery = false
 )
-
-// ClipRectShorts is the reference's own signature, taking and returning raw shorts, for
-// a caller that already has the four shorts rather than a Rect.
-func ClipRectShorts(first, second [RectShorts]int16) ([RectShorts]int16, uint16) {
-	result, ok := ClipRect(RectFromShorts(first), RectFromShorts(second))
-	shorts := result.Shorts()
-	if !ok {
-		// The failure path writes zeros into both DWORDs, which is eight bytes, so the
-		// whole four-short result is zeroed rather than just flagged.
-		return [RectShorts]int16{}, 0
-	}
-	return shorts, 1
-}
 
 // VerifyRectGeometry checks the geometry the reference's copy loop and out-parameter
 // imply: a rectangle is two DWORDs, and the failure path writes exactly that many.

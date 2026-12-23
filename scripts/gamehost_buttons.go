@@ -105,3 +105,22 @@ func pointInNativeRect(point uint32, rect [4]int16) bool {
 	}
 	return low < rect[2]
 }
+
+// flatButtonIndex is FUN_00413720 over one flat's button block: the first row, from
+// row 0, whose name matches under the ASCII case-insensitive compare.
+func (h *GameHost) flatButtonIndex(flat int, name string) (int, bool, error) {
+	count, err := h.Env.FlatButtonCount(flat)
+	if err != nil {
+		return 0, false, err
+	}
+	for index := 0; index < count; index++ {
+		row, err := h.Env.FlatButtonName(flat, index)
+		if err != nil {
+			return 0, false, err
+		}
+		if EqualASCIIFold(row, name) {
+			return index, true, nil
+		}
+	}
+	return 0, false, nil
+}

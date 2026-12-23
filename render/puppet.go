@@ -334,33 +334,6 @@ func (p *Puppet) Draw(canvas *PuppetCanvas, slot, frame int, anchor image.Point)
 	return canvas.Draw(puppetFrame, anchor)
 }
 
-func CompositePuppetFrame(background IndexedFrame, frame PuppetFrame, anchor image.Point) (IndexedFrame, error) {
-	canvas, err := NewPuppetCanvas(background)
-	if err != nil {
-		return IndexedFrame{}, err
-	}
-	if err := canvas.Draw(frame, anchor); err != nil {
-		return IndexedFrame{}, err
-	}
-	return canvas.Frame(), nil
-}
-
-func HitTestPuppetFrame(frame PuppetFrame, anchor, point image.Point) (bool, error) {
-	if frame.Width < 1 || frame.Height < 1 {
-		return false, fmt.Errorf("invalid puppet frame dimensions %dx%d", frame.Width, frame.Height)
-	}
-	top := image.Pt(anchor.X-frame.Origin.X, anchor.Y-frame.Origin.Y)
-	x, y := point.X-top.X, point.Y-top.Y
-	if x < 0 || y < 0 || x >= frame.Width || y >= frame.Height {
-		return false, nil
-	}
-	_, mask, err := decodeWorldActorFrame(frame)
-	if err != nil {
-		return false, err
-	}
-	return mask[y*frame.Width+x], nil
-}
-
 func (p *Puppet) DrawResource(canvas *PuppetCanvas, resource uint32, anchor image.Point) error {
 	if canvas == nil {
 		return fmt.Errorf("puppet canvas is unavailable")

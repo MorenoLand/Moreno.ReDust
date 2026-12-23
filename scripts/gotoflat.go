@@ -42,51 +42,8 @@ const (
 	GotoflatStatusUnknownFlat uint16 = 10
 )
 
-// GotoflatValue is one evaluated gotoflat argument.
-type GotoflatValue struct {
-	// Numeric is used when Type is 4, the native numeric record kind.
-	Numeric int32
-	// Name is used when Type is 3, the native string record kind.
-	Name string
-	// Type is the evaluated value's record kind.
-	Type uint16
-}
-
-// FlatNameLookup resolves a flat name to its zero-based index, mirroring
-// FUN_00413590. It returns an error when the name is unknown so the caller can
-// emit native status 10.
-type FlatNameLookup func(name string) (int, error)
-
 // ErrUnknownFlat is returned by a FlatNameLookup when a name has no flat.
 var ErrUnknownFlat = fmt.Errorf("flat name is unknown")
-
-// errUnknownFlat is the package-local alias used by lookup implementations.
-var errUnknownFlat = ErrUnknownFlat
-
-// ResolveGotoflatTarget converts an evaluated gotoflat argument into the
-// one-based flat index the native handler passes to the flat switch, and
-// reports the native status.
-//
-// A nil lookup is only valid when the argument is numeric.
-func ResolveGotoflatTarget(active bool, value GotoflatValue, lookup FlatNameLookup) (target int, status uint16, err error) {
-	if !active {
-		return -1, GotoflatStatusNoContext, nil
-	}
-	if value.Type == 4 {
-		// Verified: the numeric path is already one-based and is used as-is.
-		return int(value.Numeric), 0, nil
-	}
-	// Verified: only a non-numeric result takes the string path.
-	if lookup == nil {
-		return -1, GotoflatStatusUnknownFlat, fmt.Errorf("gotoflat name lookup is unavailable")
-	}
-	index, lookupErr := lookup(value.Name)
-	if lookupErr != nil || index < 0 {
-		return -1, GotoflatStatusUnknownFlat, nil
-	}
-	// Verified: the lookup result is zero-based and is incremented here.
-	return index + 1, 0, nil
-}
 
 // StaticPascalNames are the fixed C strings the native engine resolves through
 // FUN_00427FC0 and copies into child script contexts with FUN_0042E6C0.

@@ -2,6 +2,7 @@ package scripts
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"redust/assets"
@@ -83,12 +84,8 @@ func (h *GameHost) attachTargetFound(statement, name string) (bool, error) {
 		_, _, ok := h.Env.Shop(name)
 		return ok, nil
 	case "puppetscript":
-		for _, script := range h.puppet.info.Scripts {
-			if strings.EqualFold(script.Name, name) {
-				return true, nil
-			}
-		}
-		return false, nil
+		names, _ := h.Env.PuppetScripts()
+		return slices.ContainsFunc(names, func(script string) bool { return strings.EqualFold(script, name) }), nil
 	}
 	return false, nil
 }
@@ -218,8 +215,10 @@ func (h *GameHost) scriptAttachCommand(name string, call *ScriptCall) (consumed 
 	}
 	// FUN_00408AD0 tests DAT_00459A92, the open-puppet flag, before it reads its
 	// argument. With no puppet open the status is 0x2D whatever the argument is.
-	if name == "puppetscript" && h.puppet == nil {
-		return 0, StatusNoPuppet, true, nil
+	if name == "puppetscript" {
+		if _, open := h.Env.PuppetScripts(); !open {
+			return 0, StatusNoPuppet, true, nil
+		}
 	}
 	target, consumed, extra, status, err := h.attachNameArgument(call)
 	if err != nil || status != 0 {

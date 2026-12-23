@@ -218,22 +218,6 @@ func ScriptEntryBlocked(spec ScriptEntrySpec, ctx ScriptContext) uint16 {
 	return 0
 }
 
-// OpenStageFileBlocked is the inverted guard on openstagefile, verified in
-// FUN_00411860:
-//
-//	if (DAT_00459A00 != 0) return 0x0B;
-//
-// It fails when a stage is *already* open, which is the same status constant as
-// the require-stage guard with the opposite polarity. Keeping that inversion
-// explicit is the point: collapsing the two would let a script reopen a stage
-// over the live one.
-func OpenStageFileBlocked(ctx ScriptContext) uint16 {
-	if ctx.StageOpen {
-		return StatusNoActiveStage
-	}
-	return 0
-}
-
 // EnterScriptContext performs the verified three steps of a script-entry
 // handler: check the guard, build the context name as the label followed by
 // the resolved name, and clear the result buffer. It returns the native

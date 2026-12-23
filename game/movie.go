@@ -74,7 +74,6 @@ type moviePlayer struct {
 	step      uint32
 	theme     *audio.Player
 	sound     *audio.Player
-	extra     uint32
 	sounds    map[uint32]audio.NativeSound
 }
 

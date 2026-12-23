@@ -6,13 +6,9 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
-	"image/png"
 	"math"
-	"os"
 
 	"github.com/hajimehoshi/ebiten/v2"
-
-	"redust/assets"
 )
 
 type IndexedFrame struct {
@@ -21,17 +17,6 @@ type IndexedFrame struct {
 	Pixels  []byte
 	Palette color.Palette
 	rgba    *image.RGBA
-	// source is the 2048-byte raw palette the frame was built from, and colors
-	// is the Palette it produced. ScreenPalette uses both: a frame whose Palette
-	// is still colors is unmodified and may be shown through the live palette.
-	source []byte
-	colors color.Palette
-}
-
-// paletteIntact reports whether Palette is still the slice built from source,
-// so that no fade or caller has replaced the frame's colours.
-func (f IndexedFrame) paletteIntact() bool {
-	return len(f.colors) == 256 && len(f.Palette) == 256 && &f.Palette[0] == &f.colors[0]
 }
 
 type paletteEntry struct {
@@ -150,25 +135,6 @@ func (f IndexedFrame) rgbaImage() (*image.RGBA, error) {
 	return rgba, nil
 }
 
-func CompositeUnderlay(background, overlay IndexedFrame) (IndexedFrame, error) {
-	if background.Width != overlay.Width || background.Height <= 0 || background.Height >= overlay.Height {
-		return IndexedFrame{}, fmt.Errorf("underlay %dx%d does not fit overlay %dx%d", background.Width, background.Height, overlay.Width, overlay.Height)
-	}
-	backgroundRGBA, err := background.rgbaImage()
-	if err != nil {
-		return IndexedFrame{}, err
-	}
-	overlayRGBA, err := overlay.rgbaImage()
-	if err != nil {
-		return IndexedFrame{}, err
-	}
-	composite := image.NewRGBA(image.Rect(0, 0, overlay.Width, overlay.Height))
-	draw.Draw(composite, image.Rect(0, 0, background.Width, background.Height), backgroundRGBA, image.Point{}, draw.Src)
-	draw.Draw(composite, image.Rect(0, background.Height, overlay.Width, overlay.Height), overlayRGBA, image.Point{Y: background.Height}, draw.Src)
-	overlay.rgba = composite
-	return overlay, nil
-}
-
 func CompositePanel(frame, panel IndexedFrame, panelTop int) (IndexedFrame, error) {
 	if frame.Width <= 0 || frame.Width != panel.Width || frame.Height != panel.Height || panelTop < 0 || panelTop >= frame.Height {
 		return IndexedFrame{}, fmt.Errorf("panel frames or top boundary are invalid")
@@ -188,41 +154,6 @@ func CompositePanel(frame, panel IndexedFrame, panelTop int) (IndexedFrame, erro
 	return frame, nil
 }
 
-func WritePNG(path string, frame IndexedFrame) error {
-	image, err := frame.rgbaImage()
-	if err != nil {
-		return err
-	}
-	file, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	if err := png.Encode(file, image); err != nil {
-		_ = file.Close()
-		return err
-	}
-	return file.Close()
-}
-
-func StageFrame(stage *assets.Stage, pixels []byte) (IndexedFrame, error) {
-	if stage == nil {
-		return IndexedFrame{}, fmt.Errorf("stage is unavailable")
-	}
-	return indexedFrame(int(stage.Width), int(stage.Height), pixels, stage.PaletteRaw)
-}
-
-func indexedFrame(width, height int, pixels, paletteRaw []byte) (IndexedFrame, error) {
-	if width <= 0 || height <= 0 || len(pixels) != width*height {
-		return IndexedFrame{}, fmt.Errorf("indexed frame data does not match %dx%d", width, height)
-	}
-	palette, err := PaletteStateFromRaw(paletteRaw)
-	if err != nil {
-		return IndexedFrame{}, err
-	}
-	colors := palette.Colors()
-	return IndexedFrame{Width: width, Height: height, Pixels: append([]byte(nil), pixels...), Palette: colors, source: append([]byte(nil), paletteRaw...), colors: colors}, nil
-}
-
 func PaletteStateFromRaw(paletteRaw []byte) (PaletteState, error) {
 	if len(paletteRaw) != 0x800 {
 		return PaletteState{}, fmt.Errorf("indexed palette has %d bytes, want 2048", len(paletteRaw))
@@ -235,27 +166,6 @@ func PaletteStateFromRaw(paletteRaw []byte) (PaletteState, error) {
 		}
 	}
 	return palette, nil
-}
-
-func interpolatePalette(from, to PaletteState, step, duration int) PaletteState {
-	if duration < 1 {
-		duration = 1
-	}
-	if step < 0 {
-		step = 0
-	} else if step > duration {
-		step = duration
-	}
-	var palette PaletteState
-	for index := range palette.entries {
-		var components [3]uint16
-		for channel := range components {
-			start, end := int64(from.entries[index].fixed[channel]), int64(to.entries[index].fixed[channel])
-			components[channel] = uint16(start + (end-start)*int64(step)/int64(duration))
-		}
-		_ = palette.SetFixedEntry(index, components[0], components[1], components[2])
-	}
-	return palette
 }
 
 // Colors returns the frame as RGBA bytes, four per pixel.

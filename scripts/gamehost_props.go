@@ -474,9 +474,6 @@ func (h *GameHost) propCommand(name string, call *ScriptCall) (consumed int, sta
 	case "makeball":
 		consumed, status, err := h.makeBall(call)
 		return consumed, status, true, err
-	case "sendtoprop":
-		consumed, status, err := h.sendToProp(call)
-		return consumed, status, true, err
 	case "stopball":
 		args, consumed, status, err := call.Args()
 		if err != nil || status != 0 {
@@ -873,52 +870,4 @@ func (t *ScriptProps) StopBall(name string) {
 			return
 		}
 	}
-}
-func (h *GameHost) sendToProp(call *ScriptCall) (int, uint16, error) {
-	if call.Kind(call.Start+1) != opOpen {
-		return 0, ScriptStatusMalformed, nil
-	}
-	target, consumed, status, err := call.Eval(call.Start + 2)
-	if err != nil || status != 0 {
-		return 0, status, err
-	}
-	value, status, err := call.Interpreter.Value(target)
-	if err != nil || status != 0 {
-		return 0, status, err
-	}
-	if value.Kind != 3 {
-		return 0, ScriptStatusWrongType, nil
-	}
-	if status := nativeName(value.Text); status != 0 {
-		return 0, status, nil
-	}
-	message := call.Start + 2 + consumed
-	if call.Kind(message) != opComma {
-		return 0, ScriptStatusMissingComma, nil
-	}
-	message++
-	if h.Env.PropScript == nil || h.Env.Program == nil {
-		return 0, 0, fmt.Errorf("%w: sendtoprop has no prop script resolver", ErrHostOpcodeUnimplemented)
-	}
-	file, resource, shop, found := h.Env.PropScript(value.Text)
-	if !found {
-		return 0, 0x0a, nil
-	}
-	program, err := h.Env.Program(file, resource)
-	if err != nil {
-		return 0, 0, err
-	}
-	shared, me, status, err := h.shopScript(shop)
-	if err != nil || status != 0 {
-		return 0, status, err
-	}
-	chain := []ScriptFrame{{Program: program, Me: value.Text, Target: value.Text, Label: "Prop Script: "}, {Program: shared, Me: me, Target: value.Text, Label: "Shop Script: ", Last: true}}
-	used, status, err := call.Interpreter.Call(chain, call.Chain, call.FrameIndex, call.Locals, call.Program, message)
-	if err != nil || status != 0 {
-		return 0, status, err
-	}
-	if call.Kind(message+used) != opClose {
-		return 0, ScriptStatusMalformed, nil
-	}
-	return message + used + 1 - call.Start, 0, nil
 }

@@ -191,24 +191,24 @@ func (a *ActorRecord) String() string {
 // stamp; a save written before stamps existed has none, and the record keeps the one its
 // constructor minted.
 type ActorRecordState struct {
-	Visible     bool                  `json:"visible"`
-	Placed      bool                  `json:"placed"`
-	Heading     int16                 `json:"heading"`
-	Position    [3]int16              `json:"position"`
-	Pose        string                `json:"pose"`
-	Frame       int16                 `json:"frame"`
-	Speed       int16                 `json:"speed"`
-	Depth       int16                 `json:"depth"`
-	Scale       int32                 `json:"scale"`
-	TurnRate    int16                 `json:"turnRate"`
-	ZClip       int16                 `json:"zclip"`
-	HitboxWidth int16                 `json:"hitboxWidth"`
-	HitboxSide  int16                 `json:"hitboxSide"`
-	Stamp       uint32                `json:"stamp,omitempty"`
-	Value       int32                 `json:"value"`
-	Set         string                `json:"set"`
-	Star        string                `json:"star"`
-	Owner       string                `json:"owner"`
+	Visible     bool           `json:"visible"`
+	Placed      bool           `json:"placed"`
+	Heading     int16          `json:"heading"`
+	Position    [3]int16       `json:"position"`
+	Pose        string         `json:"pose"`
+	Frame       int16          `json:"frame"`
+	Speed       int16          `json:"speed"`
+	Depth       int16          `json:"depth"`
+	Scale       int32          `json:"scale"`
+	TurnRate    int16          `json:"turnRate"`
+	ZClip       int16          `json:"zclip"`
+	HitboxWidth int16          `json:"hitboxWidth"`
+	HitboxSide  int16          `json:"hitboxSide"`
+	Stamp       uint32         `json:"stamp,omitempty"`
+	Value       int32          `json:"value"`
+	Set         string         `json:"set"`
+	Star        string         `json:"star"`
+	Owner       string         `json:"owner"`
 	Job         *ActorJobState `json:"job,omitempty"`
 }
 

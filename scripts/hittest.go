@@ -136,22 +136,11 @@ func ViewToClient(view MouseView, viewPoint Point) Point {
 // they are a twenty-seven DWORD state block. The count is verified rather than
 // assumed: getting it short would silently capture a partial state.
 const (
-	PointerStateSnapshotWords       = 0x19
+	PointerStateSnapshotWords        = 0x19
 	PointerStateSnapshotHeaderWords  = 2
 	PointerStateSnapshotTotalWords   = PointerStateSnapshotWords + PointerStateSnapshotHeaderWords
 	PointerStateSnapshotTotalByteLen = PointerStateSnapshotTotalWords * 4
 )
-
-// PointerState is the snapshot FUN_00406F70 produces: two header DWORDs followed
-// by twenty-five body DWORDs. The field names are generic because the reference
-// gives no meaning to the individual words; what matters is that all twenty-seven
-// are captured and restored together.
-type PointerState struct {
-	// Header holds the two DWORDs read from DAT_00442340.
-	Header [PointerStateSnapshotHeaderWords]uint32
-	// Body holds the twenty-five DWORDs read from DAT_00442350.
-	Body [PointerStateSnapshotWords]uint32
-}
 
 // PointerStateSize is the snapshot's byte size, 108.
 func PointerStateSize() int { return PointerStateSnapshotTotalByteLen }
@@ -261,13 +250,6 @@ const (
 // Top 0, Left 0, Bottom 0x180 (384) and Right 0x200 (512).
 var StageViewRect = Rect{Top: 0, Left: 0, Bottom: 0x180, Right: 0x200}
 
-// SetPointerRect builds the set's pointer rectangle from its four metadata inputs
-// (top +0x16, left +0x14, width +0x2A, height +0x2C), with the same 16-bit wrap
-// the native stores use.
-func SetPointerRect(top, left, width, height int16) Rect {
-	return Rect{Top: top, Left: left, Bottom: top + height, Right: left + width}
-}
-
 // CheckSetPointerRect returns the diagnostics FUN_004057D0 raises for a set's
 // pointer rectangle, in the order it raises them: width over 0x200 (0x13EC),
 // height over 0x180 (0x13ED), then containment (0x13EE). The containment test is
@@ -313,21 +295,6 @@ func unionRect(a, b Rect) Rect {
 // edges and the low word with the top and bottom edges.
 func PointFromPacked(packed uint32) Point {
 	return Point{X: int16(uint16(packed >> 16)), Y: int16(uint16(packed))}
-}
-
-// PointInSetValue reproduces pointinset 20041, FUN_0041B330, once its argument
-// has been evaluated. An argument that is not numeric (type 4) gives status 0x0E
-// with no result. Otherwise the result is a type-2 boolean. The box test runs only
-// when DAT_00459A24 and DAT_00459A26 are both set, against the set's pointer
-// rectangle, and is false otherwise.
-func PointInSetValue(argType uint16, packed uint32, state SetState, rect Rect) (ValueResult, uint16) {
-	if argType != ValueTypeNumeric {
-		return ValueResult{}, StatusWrongOperandType
-	}
-	if !PointInSetWillTest(state) {
-		return BoolResult(false), 0
-	}
-	return BoolResult(ContainsPoint(PointFromPacked(packed), rect)), 0
 }
 
 // PointInStageValue reproduces pointinstage 20042, FUN_00412690. The argument rule
