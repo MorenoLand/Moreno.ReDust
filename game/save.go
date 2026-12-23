@@ -3,6 +3,7 @@ package game
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -111,6 +112,9 @@ func (r *Runtime) Load(path, game string) error {
 		r.setPalette(state.Palette)
 	} else if r.set != nil {
 		r.setPalette(r.set.Palette())
+		if status := r.send("sendtoset(openset())"); status != 0 {
+			r.fail("open the saved set: status %#x", status)
+		}
 	}
 	return r.present()
 }
@@ -214,7 +218,11 @@ func (r *Runtime) restoreActors(state save.GameProgress) error {
 			r.addActors(cast)
 		}
 	}
-	for _, name := range state.Order {
+	names := state.Order
+	if len(names) == 0 {
+		names = slices.Sorted(maps.Keys(state.Sources))
+	}
+	for _, name := range names {
 		key := strings.ToLower(name)
 		from := key
 		if source, found := state.Sources[key]; found {

@@ -3,6 +3,9 @@ package save
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
+	"strings"
 
 	"redust/render"
 	"redust/scripts"
@@ -52,6 +55,15 @@ type GameProgress struct {
 // Current reports a save written with the whole engine state in it.
 func (p GameProgress) Current() bool { return p.Version >= progressVersion }
 
+// bootGlobals are the settings the boot script makes before the first day; version 1 saves lack them.
+var bootGlobals = []scripts.GlobalVariable{{Name: "threecount", Kind: 4, Int: 1}, {Name: "fourcount", Kind: 4, Int: 1}, {Name: "fivecount", Kind: 4, Int: 1}, {Name: "debugging", Kind: 2}, {Name: "handitem", Kind: 3}, {Name: "isrepeat", Kind: 2}, {Name: "keynorth", Kind: 3, Text: "W"}, {Name: "keyeast", Kind: 3, Text: "D"}, {Name: "keywest", Kind: 3, Text: "A"}}
+
+// bootCopies are the props the shop scripts copy from others when they open, by shop and original.
+var bootCopies = map[string][2]string{"dung2": {"house", "dung1"}, "buildrand2": {"house", "buildrand1"}, "buildrand3": {"house", "buildrand1"}, "table2": {"house", "table1"}, "powderkeg2": {"house", "powderkeg1"}, "powderkeg3": {"house", "powderkeg1"}}
+
+// bootActors are the actors the cast scripts copy from others when they open.
+var bootActors = map[string]string{"bird2": "bird1", "bird3": "bird1", "bird4": "bird1", "bird5": "bird1", "bounty2": "bounty1", "bounty3": "bounty1", "bounty4": "bounty1", "bounty5": "bounty1", "chicken2": "chicken1", "chicken3": "chicken1", "horse2": "horse1", "horse3": "horse1", "kidgang2": "kidgang1", "kidgang3": "kidgang1", "kidgang4": "kidgang1", "kidgang5": "kidgang1"}
+
 // decodeProgress reads the state record; a version 1 save starts from the files a new game opens.
 func decodeProgress(data []byte) (GameProgress, error) {
 	state := GameProgress{SetVisible: true, StageVisible: true, Interval: 3, Grab: true, Stage: "DATA/NEW.FLT", Casts: []string{"DATA/GANG.CST", "DATA/EXTRA.CST"}, Shops: []string{"DATA/HOUSE.PRP", "DATA/INVEN.PRP"}, Tracks: []string{"DATA/UNILIB.SND"}}
@@ -60,6 +72,14 @@ func decodeProgress(data []byte) (GameProgress, error) {
 	}
 	if state.Version < 1 || state.Version > progressVersion {
 		return GameProgress{}, fmt.Errorf("saved game state version %d is unknown", state.Version)
+	}
+	if !state.Current() {
+		state.Origins, state.Sources = maps.Clone(bootCopies), maps.Clone(bootActors)
+		for _, variable := range bootGlobals {
+			if !slices.ContainsFunc(state.Globals, func(saved scripts.GlobalVariable) bool { return strings.EqualFold(saved.Name, variable.Name) }) {
+				state.Globals = append(state.Globals, variable)
+			}
+		}
 	}
 	if state.Loops != nil {
 		if err := state.Loops.Validate(); err != nil {

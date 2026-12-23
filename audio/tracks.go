@@ -95,7 +95,10 @@ func (t *Tracks) TrackName(index int) (name string, found bool) {
 
 // OpenTrack is opentrackfile.
 func (t *Tracks) OpenTrack(file string) error {
-	path := "DATA/" + strings.ToUpper(strings.TrimPrefix(strings.ReplaceAll(file, `\`, "/"), "DATA/"))
+	path := strings.ToUpper(strings.ReplaceAll(file, `\`, "/"))
+	if !strings.Contains(path, "/") {
+		path = "DATA/" + path
+	}
 	if t.Resolve != nil {
 		if resolved, ok := t.Resolve(file); ok {
 			path = resolved
