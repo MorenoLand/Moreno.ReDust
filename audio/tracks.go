@@ -23,6 +23,9 @@ type OpenTrack struct {
 // writes 0x80 at record +0x31), so a sound that soundpan never set reads 128.
 const defaultPan = 128
 
+// NoSound is what currentsound and currentvoice answer when nothing plays.
+const NoSound = "None"
+
 // soundChannel is one of the two sound channels, native channels 1 and 2 (the
 // record copies at DAT_004465A0 and DAT_00446608). A channel keeps the resource
 // index of the sound it was given (record +0x39), which FUN_00434B80 clears
@@ -245,7 +248,7 @@ func (t *Tracks) eachPlaying(key string, visit func(player *Player)) {
 			visit(t.channels[index].player)
 		}
 	}
-	if t.voiceName == key && t.voice.IsPlaying() {
+	if strings.EqualFold(t.voiceName, key) && t.voice.IsPlaying() {
 		visit(t.voice)
 	}
 }
@@ -262,7 +265,7 @@ func (t *Tracks) playVoice(name string) (found bool, err error) {
 	if err != nil {
 		return true, err
 	}
-	t.voice, t.voiceName, t.voiceBank = player, key, track.Bank
+	t.voice, t.voiceName, t.voiceBank = player, track.Bank.Spelling(key), track.Bank
 	return true, nil
 }
 
@@ -351,7 +354,7 @@ func (t *Tracks) VoiceDone() bool {
 	if t.context == nil {
 		return true
 	}
-	return t.CurrentVoice() == ""
+	return !t.voice.IsPlaying()
 }
 
 // SoundDone is sounddone (FUN_0040EE80 -> FUN_00434BE0): true when neither sound
@@ -368,12 +371,12 @@ func (t *Tracks) SoundDone() bool {
 // CurrentSound is currentsound (FUN_0040F0F0 -> FUN_00434EF0): the name of the
 // sound the sound channels report. A busy channel is reported alone. When both
 // are busy, channel 1 is reported if channel 2's resource index is below
-// channel 1's, and channel 2 otherwise. It returns "" when neither channel is
-// busy, and when the audio system is down. FUN_00434EF0 does not poll, so the
+// channel 1's, and channel 2 otherwise. It returns NoSound when neither channel
+// is busy, and when the audio system is down. FUN_00434EF0 does not poll, so the
 // indices are read as they stand.
 func (t *Tracks) CurrentSound() string {
 	if t.context == nil {
-		return ""
+		return NoSound
 	}
 	busy1, busy2 := t.channels[0].busy(), t.channels[1].busy()
 	switch {
@@ -387,7 +390,7 @@ func (t *Tracks) CurrentSound() string {
 	case busy1:
 		return t.channels[0].name
 	}
-	return ""
+	return NoSound
 }
 
 // SoundLoop is the soundloop statement (FUN_004354F0). It only sets the sound's loop word, for the
@@ -434,10 +437,10 @@ func (t *Tracks) HaltVoice() {
 	t.voice, t.voiceName, t.voiceBank = nil, "", nil
 }
 
-// CurrentVoice is currentvoice: the sound on the voice channel while it plays.
+// CurrentVoice is currentvoice (FUN_00434D70): the sound on the voice channel while it plays, else NoSound.
 func (t *Tracks) CurrentVoice() string {
-	if t.voice != nil && !t.voice.IsPlaying() {
-		t.HaltVoice()
+	if !t.voice.IsPlaying() {
+		return NoSound
 	}
 	return t.voiceName
 }

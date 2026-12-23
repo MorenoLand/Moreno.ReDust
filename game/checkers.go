@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 )
@@ -154,9 +155,9 @@ func checkersMove(board string, depth int, player bool) string {
 			best, bestScore = move, score
 		}
 	}
-	groups := make([]string, len(best))
-	for index, step := range best {
-		groups[index] = strconv.Itoa(int(step.row)) + strconv.Itoa(int(step.column)) + strconv.Itoa(int(step.direction))
+	var list strings.Builder
+	for _, step := range best {
+		fmt.Fprintf(&list, "%d%d%d,", step.row, step.column, step.direction)
 	}
-	return strings.Join(groups, ",")
+	return list.String()
 }

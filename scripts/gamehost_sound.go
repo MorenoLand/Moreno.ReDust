@@ -24,7 +24,7 @@ type TrackHost interface {
 	// Looping is the soundloop value (FUN_0040EE20, FUN_004354E0).
 	Looping(name string) (looping, found bool)
 	// CurrentVoice is currentvoice (FUN_0040F1D0): the name of the sound the
-	// voice channel is playing, "" when it is idle.
+	// voice channel is playing, "None" when it is idle.
 	CurrentVoice() string
 	// SoundCount is countsounds (FUN_0040EEE0): the number of sounds in the
 	// matching open track's first row array. found is false when no open track
@@ -57,7 +57,7 @@ type TrackHost interface {
 	// and started on the channel the statement's rule gives.
 	StartSound(statement, name string) (found bool, err error)
 	// CurrentSound is currentsound (FUN_0040F0F0 -> FUN_00434EF0): the sound the
-	// sound channels report, "" when neither is busy or the audio is down.
+	// sound channels report, "None" when neither is busy or the audio is down.
 	CurrentSound() string
 	// SoundDone is sounddone (FUN_0040EE80 -> FUN_00434BE0): true when neither
 	// sound channel holds a sound after the device poll.
@@ -327,10 +327,6 @@ func (h *GameHost) soundValue(name string, call *ScriptCall) (Record, int, uint1
 			return Record{}, 0, 0, true, fmt.Errorf("%w: currentsound has no track files", ErrHostOpcodeUnimplemented)
 		}
 		name := h.Env.Tracks.CurrentSound()
-		if name == "" {
-			// FUN_00434EF0 falls back to the pool string at 0x0045D07C, "None".
-			name = "None"
-		}
 		record, status, err := call.Interpreter.Record(ScriptValue{Kind: 3, Text: name})
 		return record, 3, status, true, err
 	case "counttracks":
