@@ -1,5 +1,3 @@
-# A Go reconstruction of DUST
-
 ReDust is a work-in-progress Go and Ebitengine port of the 1995 adventure game DUST. It reconstructs game behavior from the original engine and local game data.
 
 > **Work in progress: about 60% done.** This is an estimate, not a measured figure, and it is updated with each push.

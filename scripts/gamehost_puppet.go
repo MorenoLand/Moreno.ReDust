@@ -78,6 +78,13 @@ func (h *GameHost) wait(ready func() bool) error {
 	return nil
 }
 
+// IdleWait lets the game loop run once before the script goes on.
+func (h *GameHost) IdleWait() {
+	if passed := false; h.task.Running() {
+		h.task.Wait(func() bool { again := passed; passed = true; return again })
+	}
+}
+
 func (h *GameHost) waitTicks(ticks int32) error {
 	if ticks <= 0 || h.Env.Ticks == nil {
 		return nil

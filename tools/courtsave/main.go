@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
 
 	"redust/save"
@@ -28,6 +29,9 @@ func main() {
 	phase := flag.Int("phase", -1, "story phase, set on the save's phase fields and the phase script global (-1 keeps the source save's)")
 	clock := flag.Int("clock", 1, "game clock; 3 is night, which opens nitecour when the set is night")
 	point := flag.String("point", "2,4,2", "world point as direction,scene,facing (1 north, 2 south, 3 east, 4 west)")
+	owners, globals := pairs{}, pairs{}
+	flag.Var(&owners, "owner", "inventory owner as item=owner; may be repeated")
+	flag.Var(&globals, "global", "script global as name=value, a number when value is one; may be repeated")
 	flag.Parse()
 	if *out == "" {
 		log.Fatal("-out is required")
@@ -66,10 +70,37 @@ func main() {
 	if *room != "" {
 		setStringGlobal(&progress, "nextroom", *room)
 	}
+	for _, pair := range owners {
+		if progress.InventoryOwners == nil {
+			progress.InventoryOwners = map[string]string{}
+		}
+		progress.InventoryOwners[pair[0]] = pair[1]
+	}
+	for _, pair := range globals {
+		if number, err := strconv.ParseInt(pair[1], 10, 32); err == nil {
+			setIntGlobal(&progress, pair[0], int32(number))
+		} else {
+			setStringGlobal(&progress, pair[0], pair[1])
+		}
+	}
 	if err := save.SaveGameProgress(*out, progress); err != nil {
 		log.Fatal(err)
 	}
 	log.Printf("wrote %s: set=%s view=%s point=%v", *out, progress.SetName, progress.ViewName, progress.Point)
+}
+
+// pairs collects repeated name=value flags in order.
+type pairs [][2]string
+
+func (p *pairs) String() string { return fmt.Sprint(*p) }
+
+func (p *pairs) Set(text string) error {
+	name, value, found := strings.Cut(text, "=")
+	if !found || name == "" {
+		return fmt.Errorf("want name=value, got %q", text)
+	}
+	*p = append(*p, [2]string{name, value})
+	return nil
 }
 
 // holdGun puts the gun in the player's hand with six bullets, the state the target range's

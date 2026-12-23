@@ -10,6 +10,46 @@ import (
 type Player struct {
 	native  *ebitenaudio.Player
 	binding *volumeBinding
+	timed   *timedPlayback
+}
+
+// replayClock, when set, times players against the replay clock in milliseconds; they are
+// then silent and are never resampled or sent to the device.
+var replayClock func() uint32
+
+// SetReplayClock makes every player created from here on follow clock.
+func SetReplayClock(clock func() uint32) { replayClock = clock }
+
+// timedPlayback is a silent player's position: what remained when it last started, or a
+// loop that never ends.
+type timedPlayback struct {
+	remaining uint32
+	started   uint32
+	playing   bool
+	loop      bool
+}
+
+func newTimedPlayer(milliseconds uint32, loop bool) *Player {
+	return &Player{timed: &timedPlayback{remaining: milliseconds, loop: loop}, binding: applicationVolume.bind(nil, 1)}
+}
+
+func (t *timedPlayback) active() bool {
+	return t.playing && (t.loop || replayClock()-t.started < t.remaining)
+}
+
+func (t *timedPlayback) play() {
+	if !t.active() {
+		t.started, t.playing = replayClock(), true
+	}
+}
+
+func (t *timedPlayback) pause() {
+	if t.active() && !t.loop {
+		t.remaining -= replayClock() - t.started
+	} else if !t.loop {
+		t.remaining = 0
+	}
+	t.playing = false
 }
 
 type volumeBus struct {
@@ -127,22 +167,38 @@ func (p *Player) SetVolume(gain float64) {
 }
 
 func (p *Player) Play() {
+	if p != nil && p.timed != nil {
+		p.timed.play()
+		return
+	}
 	if p != nil && p.native != nil {
 		p.native.Play()
 	}
 }
 
 func (p *Player) Pause() {
+	if p != nil && p.timed != nil {
+		p.timed.pause()
+		return
+	}
 	if p != nil && p.native != nil {
 		p.native.Pause()
 	}
 }
 
 func (p *Player) IsPlaying() bool {
+	if p != nil && p.timed != nil {
+		return p.timed.active()
+	}
 	return p != nil && p.native != nil && p.native.IsPlaying()
 }
 
 func (p *Player) Close() error {
+	if p != nil && p.timed != nil {
+		p.binding.close()
+		p.timed.playing = false
+		return nil
+	}
 	if p == nil || p.native == nil {
 		return nil
 	}

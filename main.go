@@ -156,6 +156,7 @@ func run() error {
 	if *silentScript != "" {
 		// Replays run on the frame clock, so their timing does not depend on machine load.
 		native.EnableVirtualTick()
+		audio.SetReplayClock(native.NativeTickMilliseconds)
 	}
 	if *silentScript != "" {
 		*silent = true
@@ -1161,6 +1162,7 @@ func run() error {
 		scriptHost.Props.AddToTable(name)
 	}
 	scriptInterpreter := scripts.NewInterpreter(scriptHost)
+	scriptInterpreter.IdleLoop = scriptHost.IdleWait
 	// opentrackfile resolves its name through the path pages, as openshopfile does, so an
 	// underground set's track (UNDER/SNAKE.SND) is found under its own path.
 	tracks.Resolve = func(name string) (string, bool) {

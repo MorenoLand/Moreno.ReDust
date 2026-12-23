@@ -111,6 +111,13 @@ func NewPlayer(context *ebitenaudio.Context, input []byte, format PCMFormat) (*P
 	if context == nil {
 		return nil, fmt.Errorf("audio context is nil")
 	}
+	if replayClock != nil {
+		length, err := pcmMilliseconds(input, format)
+		if err != nil {
+			return nil, err
+		}
+		return newTimedPlayer(length, false), nil
+	}
 	pcm, err := stereoPCMAtRate(input, format, context.SampleRate())
 	if err != nil {
 		return nil, err
@@ -121,6 +128,9 @@ func NewPlayer(context *ebitenaudio.Context, input []byte, format PCMFormat) (*P
 func NewNativePlaylist(context *ebitenaudio.Context, tracks []NativeSound, events []int, loopIndex int) (*Player, error) {
 	if context == nil {
 		return nil, fmt.Errorf("audio context is nil")
+	}
+	if replayClock != nil {
+		return timedPlaylist(tracks, events, loopIndex)
 	}
 	stream, err := nativePlaylistStream(tracks, events, loopIndex, context.SampleRate())
 	if err != nil || stream == nil {
@@ -133,6 +143,39 @@ func NewNativePlaylist(context *ebitenaudio.Context, tracks []NativeSound, event
 	managed := newPlayer(player)
 	managed.Play()
 	return managed, nil
+}
+
+// pcmMilliseconds is how long the samples play at their own rate.
+func pcmMilliseconds(input []byte, format PCMFormat) (uint32, error) {
+	rate := format.SampleRate * format.Channels * format.BitsPerSample / 8
+	if rate <= 0 {
+		return 0, fmt.Errorf("invalid PCM format %+v", format)
+	}
+	return uint32(int64(len(input)) * 1000 / int64(rate)), nil
+}
+
+// timedPlaylist is NewNativePlaylist on the replay clock, with the same checks.
+func timedPlaylist(tracks []NativeSound, events []int, loopIndex int) (*Player, error) {
+	if len(events) == 0 {
+		return nil, nil
+	}
+	loop, total := loopIndex != -1, uint32(0)
+	if loop && (loopIndex < 0 || loopIndex >= len(events)) {
+		return nil, fmt.Errorf("native audio loop index %d is outside %d events", loopIndex, len(events))
+	}
+	for index, event := range events {
+		if event < 0 || event >= len(tracks) {
+			return nil, fmt.Errorf("native audio event %d references track %d outside %d tracks", index, event, len(tracks))
+		}
+		length, err := pcmMilliseconds(tracks[event].Samples, tracks[event].Format)
+		if err != nil {
+			return nil, err
+		}
+		total += length
+	}
+	player := newTimedPlayer(total, loop)
+	player.Play()
+	return player, nil
 }
 
 func nativePlaylistStream(tracks []NativeSound, events []int, loopIndex, targetRate int) (io.Reader, error) {

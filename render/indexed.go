@@ -134,12 +134,19 @@ func (f IndexedFrame) rgbaImage() (*image.RGBA, error) {
 	if f.rgba != nil {
 		return f.rgba, nil
 	}
-	frame, err := f.Image()
-	if err != nil {
+	if f.Width <= 0 || f.Height <= 0 || len(f.Palette) != 256 || len(f.Pixels) != f.Width*f.Height {
+		_, err := f.Image()
 		return nil, err
 	}
-	rgba := image.NewRGBA(frame.Bounds())
-	draw.Draw(rgba, rgba.Bounds(), frame, frame.Bounds().Min, draw.Src)
+	var colors [256][4]byte
+	for index, entry := range f.Palette {
+		value := color.RGBAModel.Convert(entry).(color.RGBA)
+		colors[index] = [4]byte{value.R, value.G, value.B, value.A}
+	}
+	rgba := image.NewRGBA(image.Rect(0, 0, f.Width, f.Height))
+	for index, pixel := range f.Pixels {
+		*(*[4]byte)(rgba.Pix[index*4:]) = colors[pixel]
+	}
 	return rgba, nil
 }
 

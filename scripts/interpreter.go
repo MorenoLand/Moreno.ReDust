@@ -232,6 +232,9 @@ type Interpreter struct {
 	// picker (INVEN.PRP handleselect) is one: its script polls the stage's
 	// buttons and props, which the port supplies through its own UI.
 	Builtins map[string]func(call *ScriptCall) (consumed int, status uint16, err error)
+	// IdleLoop runs each time a while loop with an empty body goes round. Such loops
+	// poll the mouse, the clock or a sound, which only change once the frame is let go.
+	IdleLoop func()
 	// ProgramCounter is the record index of the statement being executed, the
 	// value the native frame stores at +0x0C for diagnostics.
 	ProgramCounter int
@@ -767,6 +770,9 @@ func (in *Interpreter) execute(chain []ScriptFrame, frame int, locals *VariableT
 				whileDepth--
 				in.whileStack = in.whileStack[:len(in.whileStack)-1]
 			} else {
+				if in.IdleLoop != nil && emptyLoopBody(script, conditionStart+consumed, pc-1) {
+					in.IdleLoop()
+				}
 				pc = conditionStart + consumed
 			}
 		case opDumpLocal, opDumpGlob:
@@ -851,6 +857,16 @@ func (in *Interpreter) execute(chain []ScriptFrame, frame int, locals *VariableT
 			return ScriptStatusInterrupted, nil
 		}
 	}
+}
+
+// emptyLoopBody reports whether only line records stand between a loop's condition and its end.
+func emptyLoopBody(script *Program, from, end int) bool {
+	for ; from < end; from++ {
+		if KindAt(*script, from) != opLine {
+			return false
+		}
+	}
+	return true
 }
 
 func (in *Interpreter) parserFor(chain []ScriptFrame, frame int, locals *VariableTable) *ExpressionValueParser {
