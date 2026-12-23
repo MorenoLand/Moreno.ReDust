@@ -52,8 +52,12 @@ The first command runs every replay, the second those whose names contain a give
 | `kid-duel` | Insults the Kid four times and wins the duel. |
 | `kid-duel-lost` | Loses the duel. |
 | `last-puzzle` | Turns the tumbler lock to its second answer on the last night, which leads to day 5. |
+| `medicine-cure` | Mixes the five right bottles for the prescription. |
 | `mine-puzzle` | Walks the mine to the skeleton and gives it the mask. |
+| `scorpion-caught` | Takes the matchbox with the scorpion and the pages out of the school desk. |
+| `scorpion-sting` | Reaches for the pages with the scorpion still on them. |
 | `sheriff-badge` | Accepts the mayor's badge, which starts the night in the jail. |
+| `silver-box` | Puts the turquoise stone in the box in the padre's room. |
 | `sleep-first-night` | Goes to bed in the hotel on the first night and wakes up on day 2. |
 | `snake-puzzle` | Turns the seven wheels of the snake room until they line up. |
 | `store-door-exit` | Leaves the general store by its door. |

@@ -1,0 +1,78 @@
+{
+ "start": "global day,clock,phase,handitem,bottles,docphase\nday=4\nclock=1\nphase=2\nsendtostage(gotospecial(\"doctor2.set\",\"\",\"\"))\nbottles=\"0,0,0,0,0,0,0,0,\"\npath(6,\"dust:drugs:\")\npausewalk(\"all\",true)\npauseball(\"all\",true)\npauseloop(\"actor\",\"all\",true)\npauseloop(\"prop\",\"all\",true)\npauseloop(\"scene\",\"all\",true)\npauseloop(\"flat\",\"all\",true)\nscreentoblack(\"current\",30)\nsetvisible(false)\nclosestagefile()\nopenstagefile(\"drug.flt\")\nblackscreen()\nvisualeffect(plain,0)\nblacktoscreen(\"stage\",30)",
+ "actions": [
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "click",
+   "x": 25,
+   "y": 80
+  },
+  {
+   "type": "wait",
+   "milliseconds": 12000
+  },
+  {
+   "type": "click",
+   "x": 90,
+   "y": 80
+  },
+  {
+   "type": "wait",
+   "milliseconds": 12000
+  },
+  {
+   "type": "click",
+   "x": 297,
+   "y": 80
+  },
+  {
+   "type": "wait",
+   "milliseconds": 12000
+  },
+  {
+   "type": "click",
+   "x": 425,
+   "y": 80
+  },
+  {
+   "type": "wait",
+   "milliseconds": 12000
+  },
+  {
+   "type": "click",
+   "x": 490,
+   "y": 80
+  },
+  {
+   "type": "wait",
+   "milliseconds": 12000
+  },
+  {
+   "type": "click",
+   "x": 110,
+   "y": 322
+  },
+  {
+   "type": "wait",
+   "milliseconds": 4000
+  },
+  {
+   "type": "assert",
+   "expect": {
+    "failures": 0,
+    "scriptGlobals": {
+     "docphase": 6,
+     "handitem": "rx"
+    },
+    "scriptProps": {
+     "rx": {
+      "degree": 1
+     }
+    }
+   }
+  }
+ ]
+}

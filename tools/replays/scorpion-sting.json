@@ -1,0 +1,25 @@
+{
+ "start": "global day,clock,phase,handitem,bottles,docphase\nday=2\nclock=2\nphase=2\nsendtostage(gotospecial(\"school.set\",\"\",\"\"))\n\npath(6,\"dust:scorp:\")\npausewalk(\"all\",true)\npauseball(\"all\",true)\npauseloop(\"actor\",\"all\",true)\npauseloop(\"prop\",\"all\",true)\npauseloop(\"scene\",\"all\",true)\npauseloop(\"flat\",\"all\",true)\nscreentoblack(\"current\",30)\nsetvisible(false)\nclosestagefile()\nopenshopfile(\"scorp.prp\")\nopenstagefile(\"scorp.flt\")\nopentrackfile(\"scorp.snd\")\nblackscreen()\nvisualeffect(plain,0)\nblacktoscreen(\"stage\",30)",
+ "actions": [
+  {
+   "type": "wait",
+   "milliseconds": 6000
+  },
+  {
+   "type": "click",
+   "x": 400,
+   "y": 110
+  },
+  {
+   "type": "wait",
+   "milliseconds": 60000
+  },
+  {
+   "type": "assert",
+   "expect": {
+    "failures": 0,
+    "flat": "death"
+   }
+  }
+ ]
+}
