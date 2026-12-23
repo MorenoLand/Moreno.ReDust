@@ -31,9 +31,8 @@ type GameHostEnv struct {
 	// pointinprop: the camera, its heading and pullback, the open set's name and
 	// its pointer rectangle. Nil leaves path B a documented gap.
 	CameraState func() CameraState
-	// ProjectedDepth is FUN_0040DB70 for one actor: its depth and whether it
-	// survives the cull.
-	ProjectedDepth func(actor *ActorRecord) (int16, bool)
+	// Distance projects a placed actor or prop: its depth, or 32000 when it is not on screen.
+	Distance func(owner any) (int32, error)
 	// BallBlocked reports whether a ball at cell (x, y) meets a backdrop: the set's
 	// view there has Flags set (FUN_00406B70 reads SetView.Flags at +8).
 	BallBlocked func(x, y int) bool
@@ -41,7 +40,7 @@ type GameHostEnv struct {
 	// height (DAT_00459A6C, DAT_00459A6E, DAT_00459A70).
 	PlayerCenter func() (x, y, z int32)
 	// EndBall sends a prop endball(message) the way a loop callback is sent.
-	EndBall func(name, message string) error
+	EndBall func(name, message string) (uint16, error)
 	// Frame is the frame() counter.
 	Frame func() int32
 	// ShiftKey reports whether a Shift key is down, the state FUN_0042EBA0 reads
@@ -116,7 +115,7 @@ type GameHostEnv struct {
 	StageScript func(name string) (*Program, error)
 	BootScript  func() (*Program, error)
 	// Theme is the playing theme's name, "" when none.
-	Theme      func() string
+	Theme func() string
 	// ThemeName is the playing theme's own name (currenttheme(2)).
 	ThemeName func() string
 	// ThemeVolume is themevol's effect (FUN_0040E9E0): level 0..255 for every
@@ -258,13 +257,13 @@ type GameHostEnv struct {
 	CloseShop func(name string) (shopName string, status uint16, err error)
 	// OpenCast is opencastfile's install (FUN_0040BFA0) and CloseCast closecastfile's
 	// (FUN_0040C4C0). An unknown cast is status 0x0A on close.
-	OpenCast  func(name string) (status uint16, err error)
+	OpenCast func(name string) (status uint16, err error)
 	// ActorHitAt is the first projected actor under a packed point, as the frame draws it
 	// (the click test's order), with its depth, which is the actor's walk key. ActorHitIn reports whether one named projected actor holds
 	// the point, which pointinactor asks.
 	ActorHitAt func(packed uint32) (name string, depth int16, hit bool)
 	ActorHitIn func(name string, packed uint32) bool
-	CloseCast func(name string) (status uint16, err error)
+	CloseCast  func(name string) (status uint16, err error)
 	// StageName is the open stage's name, DAT_00459A14: the header's Pascal name at
 	// 0x824, copied by FUN_00411900. FUN_00413230 gives the stage frame it as Me and
 	// Target. Nil makes the openstage frame use "stage".
@@ -282,6 +281,10 @@ type GameHostEnv struct {
 	Fallback ScriptHost
 	// Log receives diagnostics when non-nil.
 	Log func(format string, args ...any)
+	// Idle lets the clock, the input and the picture move on while a statement waits.
+	Idle func()
+	// Pump runs one pass of the world: walks, balls, loops and one picture.
+	Pump func() (uint16, error)
 	// Dialogs shows the boxes notedialog and questiondialog raise; the script
 	// waits in them until the player closes one.
 	Dialogs DialogPresenter
@@ -321,10 +324,8 @@ type GameHost struct {
 	resultStale bool
 	// Props is the prop table scripts read and write; the game keeps its own
 	// copies of owner and degree in step around script runs.
-	Props      *ScriptProps
-	task       *ScriptTask
-	puppet     *puppetSession
-	passWanted bool
+	Props  *ScriptProps
+	puppet *puppetSession
 	// setVisible is DAT_00459A26, the flag setvisible writes and pointinset gates
 	// on. FUN_004195F0 sets it to 1 when a set opens, which OpenSet mirrors. The
 	// zero value matches the native zero held before any set has opened.
@@ -437,13 +438,9 @@ func (h *GameHost) placeAtStar(actor *ActorRecord) {
 // stopJobs is FUN_0040F6A0: "all" cancels every job.
 func (h *GameHost) stopJobs(name string) {
 	if strings.EqualFold(name, "all") {
-		for _, key := range h.Actors.Names() {
-			h.Actors.actors[key].StopJob()
-		}
-		return
-	}
-	if actor, status := h.Actors.Lookup(name); status == 0 {
-		actor.StopJob()
+		h.Actors.StopAllJobs()
+	} else if actor, status := h.Actors.Lookup(name); status == 0 {
+		h.Actors.StopJob(actor)
 	}
 }
 
@@ -698,7 +695,7 @@ func (h *GameHost) command(call *ScriptCall) (int, uint16, error) {
 		return consumed, 0, nil
 	case "actorxy":
 		// FUN_0040BA60: a name and two numbers (0x0E otherwise). The actor's jobs stop, its
-		// two position words take x and y, word 9 (placed) is cleared, and a depth of 0 or
+		// two anchor words take x and y, word 9 (placed) is cleared, and a depth of 0 or
 		// more is set to -1, as the native clamp does (FUN_0040D800 writes the record back).
 		actor, args, consumed, status, err := h.actorArgs(call, 3)
 		if err != nil || status != 0 {
@@ -708,7 +705,7 @@ func (h *GameHost) command(call *ScriptCall) (int, uint16, error) {
 			return 0, ScriptStatusWrongType, nil
 		}
 		h.stopJobs(actor.Name)
-		actor.Position[0], actor.Position[1] = int16(args[1].Int), int16(args[2].Int)
+		actor.AnchorX, actor.AnchorY = int16(args[1].Int), int16(args[2].Int)
 		actor.Placed = false
 		if actor.Depth >= 0 {
 			actor.Depth = -1
@@ -925,8 +922,7 @@ func (h *GameHost) command(call *ScriptCall) (int, uint16, error) {
 		if args[1].Kind != 4 {
 			return 0, ScriptStatusWrongType, nil
 		}
-		actor.Job = &ActorJob{Mode: ActorJobTurn, Target: actor.Star, Heading: int16(args[1].Int & 0xff)}
-		return consumed, 0, nil
+		return consumed, h.turnToDegree(actor, int16(args[1].Int&0xff)), nil
 	case "walktostar":
 		actor, args, consumed, status, err := h.actorArgs(call, 2)
 		if err != nil || status != 0 {
@@ -1003,43 +999,6 @@ func (h *GameHost) command(call *ScriptCall) (int, uint16, error) {
 		return h.Env.Fallback.Command(call)
 	}
 	return 0, 0, h.gap(call)
-}
-
-// walkToStar is FUN_0040FF40. An actor outside the open set gets a
-// walknodata job that finishes once its set opens; otherwise the star is
-// resolved and a straight walk is queued from the current position.
-func (h *GameHost) walkToStar(actor *ActorRecord, star string) (uint16, error) {
-	if !strings.EqualFold(actor.Set, h.currentSet()) {
-		actor.Job = &ActorJob{Mode: ActorJobNoData, Target: star, Heading: actor.Heading}
-		return 0, nil
-	}
-	if h.Env.ResolveStar == nil {
-		return 0, fmt.Errorf("walktostar has no star resolver")
-	}
-	// FUN_0041BA70 looks for a stored path between the actor's star and the
-	// destination first; only without one does the actor walk straight.
-	if _, literal := parseCoordinateStar(star); !literal && h.Env.ResolvePath != nil && h.Env.Heading != nil {
-		if path, found := h.Env.ResolvePath(actor.Set, star, actor.Star, actor.Position); found && len(path.Points) >= 2 {
-			heading := h.Env.Heading(path.Points[0], path.Points[1])
-			actor.Job = &ActorJob{Mode: ActorJobWalk, Target: star, Heading: heading, Path: NewNativePathWalk(path, actor.Speed)}
-			return 0, nil
-		}
-	}
-	// FUN_0041B960 accepts a literal "x,y,z" destination, after which the
-	// job's star is "custom"; otherwise the star is a named location.
-	destination, ok := parseCoordinateStar(star)
-	if ok {
-		star = "custom"
-	} else if destination, ok = h.Env.ResolveStar(actor.Set, star); !ok {
-		return 0x0a, nil
-	}
-	if h.Env.Heading == nil {
-		return 0, fmt.Errorf("walktostar has no bearing function")
-	}
-	heading := h.Env.Heading(actor.Position, destination)
-	walk := NewNativeActorWalkJob(actor.Position, destination, heading, actor.Speed)
-	actor.Job = &ActorJob{Mode: ActorJobWalk, Target: star, Heading: heading, Walk: &walk}
-	return 0, nil
 }
 
 // sendToActor is FUN_0040CB60: `sendtoactor(name, message(args))` runs the
@@ -1215,12 +1174,8 @@ func (h *GameHost) value(call *ScriptCall) (Record, int, uint16, error) {
 			if !actor.Placed {
 				return number(int32(actor.Depth), consumed)
 			}
-			if h.Env.ProjectedDepth != nil {
-				if depth, ok := h.Env.ProjectedDepth(actor); ok {
-					return number(int32(depth), consumed)
-				}
-			}
-			return number(32000, consumed)
+			distance, err := h.Env.Distance(actor)
+			return Record{Kind: 4, Data: uint32(distance)}, consumed, 0, err
 		}
 	case "keyaborts":
 		return h.keyAbortsValue(call)
@@ -1261,23 +1216,8 @@ func (h *GameHost) value(call *ScriptCall) (Record, int, uint16, error) {
 		if !prop.Projected {
 			return number(int32(prop.Walker), consumed)
 		}
-		distance := int32(32000)
-		if h.Env.PropPoint != nil {
-			record, found, err := h.Env.PropPoint(prop.Name)
-			if err != nil {
-				return Record{}, 0, 0, err
-			}
-			if found && record.Visible {
-				cull, listed, err := h.projectedPropCull(record)
-				if err != nil {
-					return Record{}, 0, 0, err
-				}
-				if listed {
-					distance = int32(cull.depth)
-				}
-			}
-		}
-		return number(distance, consumed)
+		distance, err := h.Env.Distance(prop)
+		return Record{Kind: 4, Data: uint32(distance)}, consumed, 0, err
 	case "sqrt":
 		args, consumed, status, err := call.Args()
 		if err != nil || status != 0 {
@@ -1884,132 +1824,6 @@ func (h *GameHost) value(call *ScriptCall) (Record, int, uint16, error) {
 		return h.Env.Fallback.Value(call)
 	}
 	return Record{}, 0, 0, h.gap(call)
-}
-
-// ActorEvent is a completed job the caller must deliver to the actor.
-type ActorEvent struct {
-	Actor   string
-	Message string
-}
-
-// actorFrameWrap bounds the free-running frame counter; the pose lookup takes
-// it modulo the pose's sequence length, and 27720 is divisible by every
-// plausible length.
-const actorFrameWrap = 27720
-
-// Pass advances every actor job once, as the native walk pass FUN_00410290
-// does, and returns the endwalk/endturn events to deliver. moved reports
-// whether any actor in the open set changed position or heading.
-func (h *GameHost) Pass() (events []ActorEvent, moved bool) {
-	current := h.currentSet()
-	for _, key := range h.Actors.Names() {
-		actor := h.Actors.actors[key]
-		job := actor.Job
-		inSet := strings.EqualFold(actor.Set, current)
-		if inSet && actor.Visible {
-			// FUN_0040DEC0 steps the pose's frame sequence on every draw;
-			// the pump draws once per pass. Poses other than "stand" are the
-			// ones whose sequences animate, so only they force a redraw.
-			actor.Frame = (actor.Frame + 1) % actorFrameWrap
-			if !strings.EqualFold(actor.Pose, "stand") {
-				moved = true
-			}
-		}
-		if job == nil || job.Paused {
-			continue
-		}
-		switch job.Mode {
-		case ActorJobTurn:
-			if !inSet {
-				actor.Heading = job.Heading
-			} else {
-				actor.Heading = NativeTurnStep(actor.Heading, job.Heading, actor.TurnRate)
-				moved = true
-			}
-			if actor.Heading == job.Heading {
-				actor.Job = nil
-				events = append(events, ActorEvent{Actor: actor.Name, Message: "endturn()"})
-			}
-		case ActorJobNoData:
-			if !inSet {
-				continue
-			}
-			if h.Env.ResolveStar != nil {
-				if position, ok := h.Env.ResolveStar(actor.Set, job.Target); ok {
-					actor.Position = position
-				}
-			}
-			actor.Star, actor.Job = job.Target, nil
-			moved = true
-			events = append(events, ActorEvent{Actor: actor.Name, Message: "endwalk()"})
-		case ActorJobWalk:
-			if !job.TurnDone {
-				// FUN_00410290 first turns toward the route bearing and
-				// raises endturn() when it arrives, before any step is taken;
-				// the script's endturn() is what switches to the walk pose.
-				if inSet {
-					actor.Heading = NativeTurnStep(actor.Heading, job.Heading, actor.TurnRate)
-					moved = true
-				} else {
-					actor.Heading = job.Heading
-				}
-				if actor.Heading == job.Heading {
-					job.TurnDone = true
-					events = append(events, ActorEvent{Actor: actor.Name, Message: "endturn()"})
-				}
-				continue
-			}
-			var position [3]int16
-			var heading int16
-			var walking bool
-			if job.Path != nil {
-				position, heading, walking = job.Path.Pass(h.Env.Heading)
-			} else {
-				position, heading, walking = job.Walk.Pass(actor.Position, actor.Heading, actor.TurnRate)
-			}
-			if inSet && (position != actor.Position || heading != actor.Heading) {
-				moved = true
-			}
-			actor.Position, actor.Heading = position, heading
-			if !walking {
-				actor.Star, actor.Job = job.Target, nil
-				events = append(events, ActorEvent{Actor: actor.Name, Message: "endwalk()"})
-			}
-		}
-	}
-	return events, moved
-}
-
-// LoopEvent is FUN_0040FB00's dispatch for a fired actor loop: it builds
-// `"<owner>", <callback>()` and hands it to the actor sendto path.
-func LoopEvent(loop ScriptLoop) (ActorEvent, bool) {
-	if loop.Kind != LoopKindActor {
-		return ActorEvent{}, false
-	}
-	return ActorEvent{Actor: loop.Owner, Message: loop.Callback + "()"}, true
-}
-
-// Deliver raises one event as the native code does, by compiling
-// `sendtoactor("<actor>", <message>)` from a System frame.
-func (h *GameHost) Deliver(in *Interpreter, event ActorEvent) (uint16, error) {
-	return in.RunSource(nil, fmt.Sprintf("sendtoactor(%q,%s)", event.Actor, event.Message))
-}
-
-// OpenSet is FUN_0040D9A0, run when a set opens (FUN_00419520): every placed
-// actor whose set is the newly current one is moved to its star's location.
-func (h *GameHost) OpenSet() {
-	// FUN_004195F0 sets DAT_00459A26 to 1 as the set opens, and its last call
-	// (line 57 of the export, on every path) is FUN_0042C9A0, which clears the
-	// pending table.
-	h.setVisible = true
-	h.pending.reset()
-	current := h.currentSet()
-	for _, key := range h.Actors.Names() {
-		actor := h.Actors.actors[key]
-		if actor.Placed && strings.EqualFold(actor.Set, current) {
-			h.placeAtStar(actor)
-		}
-	}
 }
 
 // Run compiles and runs a source statement as the System frame does, for

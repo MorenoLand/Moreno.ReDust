@@ -119,6 +119,14 @@ func (p *Puppet) FrameCount(slot int) int {
 	return len(p.slots[slot])
 }
 
+// FrameResource names the picture resource of a slot's frame; found is false when it has none.
+func (p *Puppet) FrameResource(slot, frame int) (uint32, bool) {
+	if slot < 0 || slot >= len(p.slots) || frame < 0 || frame >= len(p.slots[slot]) {
+		return 0, false
+	}
+	return p.slots[slot][frame], true
+}
+
 func (p *Puppet) Frame(slot, frame int) (PuppetFrame, error) {
 	if p == nil || p.cache == nil {
 		return PuppetFrame{}, fmt.Errorf("puppet is closed")

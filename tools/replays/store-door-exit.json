@@ -1,11 +1,38 @@
 {
-  "actions": [
-    {"type": "wait", "milliseconds": 500},
-    {"type": "assert", "expect": {"set": "store"}},
-    {"type": "click", "x": 250, "y": 150},
-    {"type": "wait", "milliseconds": 1500},
-    {"type": "key", "key": "ArrowUp"},
-    {"type": "wait", "milliseconds": 3000},
-    {"type": "assert", "expect": {"set": "town"}}
-  ]
+ "start": "global day,clock,phase\nday=2\nclock=2\nphase=2\nsendtostage(initall(\"town\",\"town.set\"))\nsendtostage(gotospecial(\"store.set\",\"scene d2\",\"east\"))",
+ "actions": [
+  {
+   "type": "wait",
+   "milliseconds": 500
+  },
+  {
+   "type": "assert",
+   "expect": {
+    "set": "store"
+   }
+  },
+  {
+   "type": "click",
+   "x": 250,
+   "y": 150
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 3000
+  },
+  {
+   "type": "assert",
+   "expect": {
+    "set": "town"
+   }
+  }
+ ]
 }

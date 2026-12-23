@@ -156,6 +156,13 @@ func (t *ScriptProps) RemoveFromTable(name string) {
 	t.table, t.stamps = t.table[:last], t.stamps[:last]
 }
 
+// Delete removes a closed prop: its row, its record and its ball.
+func (t *ScriptProps) Delete(name string) {
+	t.StopBall(name)
+	t.RemoveFromTable(name)
+	delete(t.props, strings.ToLower(name))
+}
+
 // rowIndex is the first table row named name (case folded), or -1.
 func (t *ScriptProps) rowIndex(name string) int {
 	for index, entry := range t.table {
@@ -231,6 +238,8 @@ type PropBallJob struct {
 	X, Y, Z  int16
 	CellX    int16
 	CellY    int16
+	// Pause is the pauseball count; the ball rests while it is above zero.
+	Pause int16 `json:",omitempty"`
 }
 
 func NewScriptProps() *ScriptProps { return &ScriptProps{props: map[string]*PropRecord{}} }
@@ -288,6 +297,9 @@ func (h *GameHost) propArgs(call *ScriptCall, count int) (*PropRecord, []ScriptV
 	}
 	if h.Props == nil {
 		return nil, nil, 0, 0, fmt.Errorf("props are unavailable")
+	}
+	if !h.Props.Known(args[0].Text) {
+		return nil, nil, 0, StatusNameNotFound, nil
 	}
 	return h.Props.Get(args[0].Text), args, consumed, 0, nil
 }

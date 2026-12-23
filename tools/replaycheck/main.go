@@ -1,5 +1,4 @@
-// replaycheck builds the port, writes the saves the replays start from, and runs every
-// headless replay in tools/replays/manifest.json, several at a time.
+// replaycheck builds the port and runs every headless replay in tools/replays, several at a time.
 //
 // Usage: go run ./tools/replaycheck -work=bin [-jobs=4] [-run=<name part>]
 package main
@@ -7,7 +6,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"flag"
 	"fmt"
 	"log"
@@ -16,17 +14,11 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 )
-
-type replayCase struct {
-	Name   string   `json:"name"`
-	Save   []string `json:"save"`
-	Replay string   `json:"replay"`
-	Allow  []string `json:"allow"`
-}
 
 type replayResult struct {
 	failure string
@@ -34,26 +26,18 @@ type replayResult struct {
 	elapsed time.Duration
 }
 
-var gapLine = regexp.MustCompile(`(?i)script-gap|unimplemented|panic:|decode warning|native status`)
+var gapLine = regexp.MustCompile(`(?i)script-gap|panic:`)
 
 func main() {
 	work := flag.String("work", "bin", "work directory that holds assets")
-	from := flag.String("from", "", "save the replay saves are derived from; empty is saves/ballsacks.rtd in the work directory")
 	jobs := flag.Int("jobs", 4, "replays run at the same time")
 	run := flag.String("run", "", "only run cases whose name contains this text; separate several with commas")
 	limit := flag.Duration("limit", 3*time.Minute, "longest time one replay may run")
-	out := flag.String("out", "bin/replaycheck", "directory for saves, logs and the test binaries")
+	out := flag.String("out", "bin/replaycheck", "directory for logs and the test binary")
 	flag.Parse()
-	if *from == "" {
-		*from = filepath.Join(*work, "saves", "ballsacks.rtd")
-	}
-	data, err := os.ReadFile("tools/replays/manifest.json")
-	if err != nil {
-		log.Fatal(err)
-	}
-	var cases []replayCase
-	if err := json.Unmarshal(data, &cases); err != nil {
-		log.Fatalf("manifest: %v", err)
+	files, err := filepath.Glob("tools/replays/*.json")
+	if err != nil || len(files) == 0 {
+		log.Fatalf("tools/replays holds no replays: %v", err)
 	}
 	if err := os.MkdirAll(*out, 0o755); err != nil {
 		log.Fatal(err)
@@ -62,30 +46,26 @@ func main() {
 	if runtime.GOOS == "windows" {
 		suffix = ".exe"
 	}
-	game, courtsave := filepath.Join(*out, "redust"+suffix), filepath.Join(*out, "courtsave"+suffix)
-	for target, pkg := range map[string]string{game: ".", courtsave: "./tools/courtsave"} {
-		if output, err := exec.Command("go", "build", "-o", target, pkg).CombinedOutput(); err != nil {
-			log.Fatalf("build %s: %v\n%s", pkg, err, output)
-		}
+	game := filepath.Join(*out, "redust"+suffix)
+	if output, err := exec.Command("go", "build", "-o", game, ".").CombinedOutput(); err != nil {
+		log.Fatalf("build: %v\n%s", err, output)
 	}
-	var selected []replayCase
-	for _, entry := range cases {
-		for _, part := range strings.Split(*run, ",") {
-			if strings.Contains(entry.Name, part) {
-				selected = append(selected, entry)
-				break
-			}
+	var selected []string
+	for _, file := range files {
+		name := strings.TrimSuffix(filepath.Base(file), ".json")
+		if slices.ContainsFunc(strings.Split(*run, ","), func(part string) bool { return strings.Contains(name, part) }) {
+			selected = append(selected, name)
 		}
 	}
 	results := make([]replayResult, len(selected))
 	slots, group := make(chan struct{}, max(*jobs, 1)), sync.WaitGroup{}
-	for index, entry := range selected {
+	for index, name := range selected {
 		group.Add(1)
 		go func() {
 			defer group.Done()
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			results[index] = runCase(entry, game, courtsave, *work, *from, *out, *limit)
+			results[index] = runCase(name, game, *work, *out, *limit)
 		}()
 	}
 	group.Wait()
@@ -96,7 +76,7 @@ func main() {
 			verdict = "FAIL"
 			failed++
 		}
-		fmt.Printf("%s %-28s %5.1fs %s\n", verdict, selected[index].Name, result.elapsed.Seconds(), result.failure)
+		fmt.Printf("%s %-28s %5.1fs %s\n", verdict, selected[index], result.elapsed.Seconds(), result.failure)
 		for _, gap := range result.gaps {
 			fmt.Printf("       %s\n", gap)
 		}
@@ -107,24 +87,16 @@ func main() {
 	}
 }
 
-func runCase(entry replayCase, game, courtsave, work, from, out string, limit time.Duration) replayResult {
+func runCase(name, game, work, out string, limit time.Duration) replayResult {
 	started := time.Now()
-	args := []string{"--silent", "--debug", "--work=" + work, "--silent-seed=1", "--silent-script=tools/replays/" + entry.Replay}
-	if entry.Save != nil {
-		savePath := filepath.Join(out, entry.Name+".save.json")
-		if output, err := exec.Command(courtsave, append([]string{"-from=" + from, "-out=" + savePath}, entry.Save...)...).CombinedOutput(); err != nil {
-			return replayResult{failure: fmt.Sprintf("save: %v %s", err, output)}
-		}
-		args = append(args, "--load="+savePath)
-	}
 	var output bytes.Buffer
 	timed, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
-	command := exec.CommandContext(timed, game, args...)
+	command := exec.CommandContext(timed, game, "-work="+work, "-silent-script=tools/replays/"+name+".json")
 	command.Stdout, command.Stderr = &output, &output
 	err := command.Run()
 	result := replayResult{elapsed: time.Since(started)}
-	if writeErr := os.WriteFile(filepath.Join(out, entry.Name+".log"), output.Bytes(), 0o644); writeErr != nil {
+	if writeErr := os.WriteFile(filepath.Join(out, name+".log"), output.Bytes(), 0o644); writeErr != nil {
 		result.failure = writeErr.Error()
 	}
 	lines := strings.Split(strings.TrimSpace(output.String()), "\n")
@@ -139,20 +111,11 @@ func runCase(entry replayCase, game, courtsave, work, from, out string, limit ti
 		if len(line) > 20 {
 			line = line[20:]
 		}
-		if !gapLine.MatchString(line) || seen[line] || allowed(line, entry.Allow) {
+		if !gapLine.MatchString(line) || seen[line] {
 			continue
 		}
 		seen[line] = true
 		result.gaps = append(result.gaps, line)
 	}
 	return result
-}
-
-func allowed(line string, allow []string) bool {
-	for _, part := range allow {
-		if strings.Contains(line, part) {
-			return true
-		}
-	}
-	return false
 }

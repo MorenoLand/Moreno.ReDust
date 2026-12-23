@@ -117,11 +117,11 @@ func (h *GameHost) worldCommand(name string, call *ScriptCall) (consumed int, st
 				}
 				if strings.EqualFold(args[0].Text, "all") || strings.EqualFold(args[0].Text, actor.Name) {
 					actor.Job.Pause = pauseAdjust(actor.Job.Pause, pause)
-					actor.Job.Paused = actor.Job.Pause > 0
 				}
 			}
+		case "pauseball":
+			h.Props.PauseBall(args[0].Text, pause)
 		}
-		// Ball jobs have no counterpart in the port yet.
 		return consumed, 0, true, nil
 	case "currentscene", "currentdir":
 		args, consumed, status, err := call.Args()

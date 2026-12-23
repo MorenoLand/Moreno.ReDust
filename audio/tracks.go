@@ -1,6 +1,7 @@
 package audio
 
 import (
+	"maps"
 	"strings"
 
 	ebitenaudio "github.com/hajimehoshi/ebiten/v2/audio"
@@ -40,7 +41,7 @@ type Tracks struct {
 	workspace assets.Workspace
 	// Resolve maps a track name to its asset path through the stage-file search
 	// (FUN_004178C0), which opentrackfile runs. Nil, or a name it does not resolve, uses DATA/.
-	Resolve func(name string) (path string, ok bool)
+	Resolve   func(name string) (path string, ok bool)
 	context   *ebitenaudio.Context
 	open      []*OpenTrack
 	loops     map[string]*Player
@@ -180,6 +181,9 @@ func (t *Tracks) SetVolume(name string, level int) {
 		player.SetVolume(float64(level) / 255)
 	}
 }
+
+// Volumes copies the levels scripts have set.
+func (t *Tracks) Volumes() map[string]uint8 { return maps.Clone(t.volumes) }
 
 // Pan is soundpan's value (FUN_0040EDC0 -> FUN_004354C0): the sound's pan word,
 // defaultPan until soundpan sets it. found is false when no open track holds

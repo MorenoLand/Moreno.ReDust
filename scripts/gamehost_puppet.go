@@ -55,34 +55,15 @@ type puppetSession struct {
 	skipped bool
 }
 
-// SetTask records the task whose goroutine is executing script work, so
-// blocking commands can suspend it.
-func (h *GameHost) SetTask(task *ScriptTask) { h.task = task }
-
-// Task returns the current script task.
-func (h *GameHost) Task() *ScriptTask { return h.task }
-
 // PuppetOpen reports whether a puppet file is open.
 func (h *GameHost) PuppetOpen() bool { return h.puppet != nil }
 
-// PassRequested reports whether the suspended task is waiting for one
-// scheduler pass (forceupdate), and Passed acknowledges that pass.
-func (h *GameHost) PassRequested() bool { return h.passWanted }
-func (h *GameHost) Passed()             { h.passWanted = false }
-
+// wait gives the game time until ready reports true.
 func (h *GameHost) wait(ready func() bool) error {
-	if !h.task.Running() {
-		return ErrNotInTask
+	for !ready() {
+		h.Env.Idle()
 	}
-	h.task.Wait(ready)
 	return nil
-}
-
-// IdleWait lets the game loop run once before the script goes on.
-func (h *GameHost) IdleWait() {
-	if passed := false; h.task.Running() {
-		h.task.Wait(func() bool { again := passed; passed = true; return again })
-	}
 }
 
 func (h *GameHost) waitTicks(ticks int32) error {
@@ -343,17 +324,13 @@ func (h *GameHost) puppetCommand(name string, call *ScriptCall) (consumed int, s
 		}
 		return consumed, 0, true, h.waitTicks(args[0].Int)
 	case "forceupdate":
-		// FUN_00426200 runs one FUN_0040F4E0 pass; the task waits for the
-		// game loop to run it.
+		// FUN_00426200 runs one FUN_0040F4E0 pass.
 		_, consumed, status, err := call.Args()
 		if err != nil || status != 0 {
 			return 0, status, true, err
 		}
-		if !h.task.Running() {
-			return consumed, 0, true, nil
-		}
-		h.passWanted = true
-		return consumed, 0, true, h.wait(func() bool { return !h.passWanted })
+		status, err = h.Env.Pump()
+		return consumed, status, true, err
 	case "screentoblack", "blacktoscreen":
 		args, consumed, status, err := call.Args()
 		if err != nil || status != 0 {

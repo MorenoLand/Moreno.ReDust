@@ -43,6 +43,14 @@ const substituteInkIndex = 0
 // space. Whether the native's text edges are antialiased is not verified.
 const substituteCoverage = 128
 
+// TextFace is the face drawstring writes in; a zero height is its usual size.
+func TextFace(bold bool, height int32) (font.Face, error) {
+	if height == 0 {
+		return substituteFace(bold, substituteTextPixelSize)
+	}
+	return substituteFace(bold, int(max(height, -height)))
+}
+
 // DrawSubstituteText draws drawstring's text on frame with its baseline-left
 // point at baseline. It is a substitute, not the native face. drawstring names
 // "Raven Digital" weight 400 for selector 0x10 and "Arial" weight 700 otherwise

@@ -438,6 +438,9 @@ func (h *GameHost) PointInSet(packed uint32) bool {
 	return status == 0 && result.Value != 0
 }
 
+// SetResult writes the text result() answers.
+func (h *GameHost) SetResult(text string) { h.setResultText(text) }
+
 // setResultLabel writes a label into the result slot as its Pascal string.
 func (h *GameHost) setResultLabel(label string) {
 	h.context.ResultBuffer = PascalFromCString(label)

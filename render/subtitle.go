@@ -44,6 +44,15 @@ func DrawNativeSubtitle(frame IndexedFrame, text string) (IndexedFrame, error) {
 	return frame, nil
 }
 
+// DialogueFace is the face conversations are written in.
+func DialogueFace() (font.Face, error) { return nativeSubtitleFace() }
+
+// DialogueLines breaks a line of speech in two where it is wider than the picture.
+func DialogueLines(text string, face font.Face) []string { return nativeSubtitleLines(text, face) }
+
+// DialogueText converts the text the puppet files hold.
+func DialogueText(text string) string { return nativeText(text) }
+
 func DrawNativeTextAt(frame IndexedFrame, text string, position image.Point) (IndexedFrame, error) {
 	return DrawNativeTextAtColor(frame, text, position, color.White)
 }

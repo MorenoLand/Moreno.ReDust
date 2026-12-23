@@ -66,15 +66,11 @@ func dialogText(call *ScriptCall, index int) (string, int, uint16, error) {
 	return value.Text, next, 0, nil
 }
 
-// askDialog opens a box and suspends the script until the player closes it, the way the
-// native MessageBoxA blocks its caller. Like the other blocking commands it needs a script
-// task to suspend, so outside one it reports ErrNotInTask before showing anything.
+// askDialog opens a box and holds the script until the player closes it, the way the native
+// MessageBoxA blocks its caller.
 func (h *GameHost) askDialog(name, caption, text string, buttons []string) (int, error) {
 	if h.Env.Dialogs == nil {
 		return 0, fmt.Errorf("%w: %s has no dialog presenter", ErrHostOpcodeUnimplemented, name)
-	}
-	if !h.task.Running() {
-		return 0, ErrNotInTask
 	}
 	if err := h.Env.Dialogs.Ask(caption, text, buttons); err != nil {
 		return 0, err

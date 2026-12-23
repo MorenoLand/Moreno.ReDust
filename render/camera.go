@@ -40,6 +40,8 @@ type NativeCamera struct {
 	Height   int16
 	Heading  int16
 	Position [3]int16
+	// Point is where the player stands: the position before the camera is pulled back.
+	Point [3]int16
 }
 
 // Place is FUN_00405EA0: the camera takes the cell and direction at once. A negative value
@@ -146,7 +148,7 @@ func (c *NativeCamera) Step() {
 		}
 	}
 	heading &= 0xff
-	c.Heading = heading
+	c.Heading, c.Point = heading, [3]int16{x, y}
 	sin, cos := NativeQ14Trig(heading)
 	pullbackX := int16(q14Shift(cos * int32(c.Pullback)))
 	pullbackY := int16(q14Shift(sin * int32(c.Pullback)))

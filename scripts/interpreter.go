@@ -129,6 +129,9 @@ type ScriptCall struct {
 	Start       int
 }
 
+// Name is the statement's or value's own name.
+func (c *ScriptCall) Name() string { return CommandHandlerName(c.Program.Records[c.Start].Kind) }
+
 // Frame returns the executing frame.
 func (c *ScriptCall) Frame() *ScriptFrame { return &c.Chain[c.FrameIndex] }
 
@@ -243,6 +246,10 @@ type Interpreter struct {
 	runDepth       int
 	// LastProgram and ProgramCounter locate the statement last executed, for
 	// diagnostics.
+	// Failed, when set, is told the status that ended a code block early; callers repeat it.
+	Failed func(status uint16)
+	// Trace, when set, runs before every statement.
+	Trace       func()
 	LastProgram *Program
 }
 
@@ -374,6 +381,7 @@ func (in *Interpreter) Call(chain []ScriptFrame, caller []ScriptFrame, callerFra
 func (in *Interpreter) callCode(chain []ScriptFrame, frame int, caller []ScriptFrame, callerFrame int, callerLocals *VariableTable, program *Program, start int, result *Record) (int, uint16, error) {
 	depth := 0
 	consumed := -1
+	site, siteProgram := in.ProgramCounter, in.LastProgram
 	for index := start; index < len(program.Records); index++ {
 		kind := program.Records[index].Kind
 		if kind == opOpen {
@@ -409,6 +417,7 @@ func (in *Interpreter) callCode(chain []ScriptFrame, frame int, caller []ScriptF
 			return consumed, 0, nil
 		}
 		if status == ScriptStatusPassed {
+			in.ProgramCounter, in.LastProgram = site, siteProgram
 			if !chain[frame].Last {
 				status = 0
 			}
@@ -449,7 +458,11 @@ func (in *Interpreter) searchFrame(chain []ScriptFrame, frame int, caller []Scri
 			return status, err
 		}
 		if body >= 0 {
-			return in.execute(chain, frame, locals, script, body, result)
+			status, err := in.execute(chain, frame, locals, script, body, result)
+			if status != 0 && status != ScriptStatusInterrupted && in.Failed != nil && KindAt(*in.LastProgram, in.ProgramCounter) != opPassCode {
+				in.Failed(status)
+			}
+			return status, err
 		}
 		next, err := NextCodeOffset(script.Records, block)
 		if err != nil {
@@ -552,6 +565,9 @@ func (in *Interpreter) execute(chain []ScriptFrame, frame int, locals *VariableT
 		}
 		in.ProgramCounter, in.LastProgram = pc, script
 		kind := records[pc].Kind
+		if in.Trace != nil && kind != opLine {
+			in.Trace()
+		}
 		advance := 0
 		switch kind {
 		case opGlobal, opLocal:

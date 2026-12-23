@@ -1,4 +1,5 @@
 {
+ "start": "global day,clock,phase,handitem\nday=2\nclock=2\nphase=2\nsendtostage(initall(\"town\",\"town.set\"))\npropowner(\"tbird\",\"stranger\")\nhanditem=\"tbird\"\nopentrackfile(\"mine.snd\")\nsendtostage(gotospecial(\"tbird.set\",\"scene b2\",\"north\"))",
  "actions": [
   {
    "type": "wait",

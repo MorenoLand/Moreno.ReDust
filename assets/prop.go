@@ -50,6 +50,8 @@ type PropDefinition struct {
 	// DefaultView is the Pascal string at definition +0x6E. FUN_00420370 copies it into the
 	// record's view (+0x7E), so a new record starts with this view.
 	DefaultView string
+	// Set and Star are where a new record of this prop stands.
+	Set, Star string
 }
 
 type PropView struct {
@@ -153,13 +155,12 @@ func (w Workspace) OpenPropArchive(name string) (*PropArchive, error) {
 	return archive, nil
 }
 
-// defaultViewField reads the definition's default view at +0x6E, a Pascal string. An
-// empty or short field gives the empty view.
-func defaultViewField(data []byte) string {
-	if len(data) <= 0x6E {
+// definitionField reads one Pascal name of a prop definition, empty when the record is short.
+func definitionField(data []byte, offset int) string {
+	if len(data) <= offset {
 		return ""
 	}
-	exact, err := pascalField(data[0x6E:])
+	exact, err := pascalField(data[offset:])
 	if err != nil {
 		return ""
 	}
@@ -182,7 +183,7 @@ func parsePropDefinition(resource uint32, data []byte, resourceCount uint32) (Pr
 		return PropDefinition{}, fmt.Errorf("definition %q view count %d exceeds resource size %d", name, countValue, len(data))
 	}
 	count := int(countValue)
-	definition := PropDefinition{Resource: resource, ScriptResource: binary.LittleEndian.Uint32(data[0x26:0x2a]), DefaultView: defaultViewField(data), Name: name, views: make(map[string]uint32, count)}
+	definition := PropDefinition{Resource: resource, ScriptResource: binary.LittleEndian.Uint32(data[0x26:0x2a]), Set: definitionField(data, 0x3a), Star: definitionField(data, 0x4a), DefaultView: definitionField(data, 0x6e), Name: name, views: make(map[string]uint32, count)}
 	for index := range count {
 		row := data[propViewRowsOffset+index*propViewRowSize : propViewRowsOffset+(index+1)*propViewRowSize]
 		descriptor := binary.LittleEndian.Uint32(row[:4])
@@ -229,6 +230,15 @@ func (a *PropArchive) Definition(name string) (PropDefinition, bool) {
 // name with the argument, lengths first, and folds only A to Z (FUN_0042E5B0
 // through the table at 0x0045DDF0). Names are not trimmed here, unlike the views
 // map that View uses.
+func (d PropDefinition) ViewResource(view string) (uint32, bool) {
+	for name, resource := range d.views {
+		if strings.EqualFold(name, view) {
+			return resource, true
+		}
+	}
+	return 0, false
+}
+
 func (d PropDefinition) HasView(view string) bool {
 	folded := asciiUpper(view)
 	for _, name := range d.viewNames {
@@ -269,6 +279,11 @@ func (a *PropArchive) View(propName, viewName string) (PropView, error) {
 	if err != nil {
 		return PropView{}, fmt.Errorf("read prop view descriptor %d: %w", resource, err)
 	}
+	return ParseView(resource, viewName, data, a.resourceCount)
+}
+
+// ParseView decodes a view descriptor: its frame sequence and its rows of angled pictures.
+func ParseView(resource uint32, viewName string, data []byte, resourceCount uint32) (PropView, error) {
 	if len(data) < propDescriptorRows {
 		return PropView{}, fmt.Errorf("prop view descriptor %d is truncated", resource)
 	}
@@ -285,8 +300,8 @@ func (a *PropArchive) View(propName, viewName string) (PropView, error) {
 	for degree := range variants {
 		row := data[propDescriptorRows+degree*propDescriptorRowSize : propDescriptorRows+(degree+1)*propDescriptorRowSize]
 		variantResource := binary.LittleEndian.Uint32(row[:4])
-		if variantResource >= a.resourceCount {
-			return PropView{}, fmt.Errorf("prop view descriptor %d variant %d references resource %d outside %d entries", resource, degree, variantResource, a.resourceCount)
+		if variantResource >= resourceCount {
+			return PropView{}, fmt.Errorf("prop view descriptor %d variant %d references resource %d outside %d entries", resource, degree, variantResource, resourceCount)
 		}
 		top, left, bottom, right, originY, originX := propVariantRect(row)
 		variants[degree] = PropFrameVariant{Resource: variantResource, Sequence: int16(binary.LittleEndian.Uint16(row[8:10])), Angle: int16(binary.LittleEndian.Uint16(row[0x28:0x2a])), Metric: binary.LittleEndian.Uint16(row[0x2a:0x2c]), Top: top, Left: left, Bottom: bottom, Right: right, OriginY: originY, OriginX: originX}

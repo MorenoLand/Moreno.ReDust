@@ -1,4 +1,5 @@
 {
+ "start": "global day,clock,phase,handitem,nextroom\nday=2\nclock=2\nphase=2\nsendtostage(initall(\"town\",\"town.set\"))\npropowner(\"flute\",\"stranger\")\nhanditem=\"flute\"\nnextroom=\"flute\"\nopentrackfile(\"mine.snd\")\nsendtostage(gotospecial(\"hub.set\",\"scene g4\",\"east\"))",
  "actions": [
   {
    "type": "wait",

@@ -257,3 +257,23 @@ func interpolatePalette(from, to PaletteState, step, duration int) PaletteState 
 	}
 	return palette
 }
+
+// Colors returns the frame as RGBA bytes, four per pixel.
+func (f IndexedFrame) Colors() ([]byte, error) {
+	if f.rgba != nil {
+		return f.rgba.Pix, nil
+	}
+	if len(f.Pixels) < f.Width*f.Height || len(f.Palette) == 0 {
+		return nil, fmt.Errorf("indexed frame of %dx%d has %d pixels and %d colors", f.Width, f.Height, len(f.Pixels), len(f.Palette))
+	}
+	var table [256][4]byte
+	for index, entry := range f.Palette {
+		r, g, b, _ := entry.RGBA()
+		table[index] = [4]byte{byte(r >> 8), byte(g >> 8), byte(b >> 8), 0xff}
+	}
+	out := make([]byte, f.Width*f.Height*4)
+	for index, value := range f.Pixels[:f.Width*f.Height] {
+		copy(out[index*4:], table[value][:])
+	}
+	return out, nil
+}

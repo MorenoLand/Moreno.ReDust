@@ -1,6 +1,9 @@
 package scripts
 
-import "fmt"
+import (
+	"fmt"
+	"sync"
+)
 
 // Verified command-statement dispatch, from the live Ghidra analysis of
 // FUN_00424890 (DF386.EXE, preferred base 0x00400000).
@@ -113,13 +116,18 @@ func CommandValueHandler(opcode uint16) (handler string, found bool) {
 
 // CommandHandlerName returns the opcode's script name, for evidence logging.
 func CommandHandlerName(opcode uint16) string {
+	return opcodeNames()[opcode]
+}
+
+var opcodeNames = sync.OnceValue(func() map[uint16]string {
+	names := make(map[uint16]string, len(opcodeIDs))
 	for name, id := range opcodeIDs {
-		if id == opcode && len(name) > 0 && name[0] >= 33 && name[0] <= 126 {
-			return name
+		if len(name) > 0 && name[0] >= 33 && name[0] <= 126 && (names[id] == "" || name < names[id]) {
+			names[id] = name
 		}
 	}
-	return ""
-}
+	return names
+})
 
 // UnhandledCommandOpcodes lists the opcodes that reach FUN_00424890 but fall
 // through both of its switches to the default that returns native status 1.
