@@ -3,7 +3,6 @@ package render
 import (
 	"fmt"
 	"image"
-	"image/color"
 	"image/draw"
 	"strings"
 	"sync"
@@ -21,50 +20,14 @@ var nativeSubtitleFont struct {
 	err  error
 }
 
-func DrawNativeSubtitle(frame IndexedFrame, text string) (IndexedFrame, error) {
-	text = nativeText(text)
-	face, err := nativeSubtitleFace()
-	if err != nil {
-		return IndexedFrame{}, err
-	}
-	background, err := frame.rgbaImage()
-	if err != nil {
-		return IndexedFrame{}, err
-	}
-	rgba := image.NewRGBA(background.Bounds())
-	draw.Draw(rgba, rgba.Bounds(), background, image.Point{}, draw.Src)
-	lines := nativeSubtitleLines(text, face)
-	white := image.NewUniform(color.RGBA{R: 255, G: 255, B: 255, A: 255})
-	drawer := font.Drawer{Dst: rgba, Src: white, Face: face}
-	for index, line := range lines {
-		drawer.Dot = fixed.P(8, 240+16*index)
-		drawer.DrawString(line)
-	}
-	frame.rgba = rgba
-	return frame, nil
-}
+// DialogueFace is the face conversations are written in.
+func DialogueFace() (font.Face, error) { return nativeSubtitleFace() }
 
-func DrawNativeTextAt(frame IndexedFrame, text string, position image.Point) (IndexedFrame, error) {
-	return DrawNativeTextAtColor(frame, text, position, color.White)
-}
+// DialogueLines breaks a line of speech in two where it is wider than the picture.
+func DialogueLines(text string, face font.Face) []string { return nativeSubtitleLines(text, face) }
 
-func DrawNativeTextAtColor(frame IndexedFrame, text string, position image.Point, ink color.Color) (IndexedFrame, error) {
-	text = nativeText(text)
-	face, err := nativeSubtitleFace()
-	if err != nil {
-		return IndexedFrame{}, err
-	}
-	background, err := frame.rgbaImage()
-	if err != nil {
-		return IndexedFrame{}, err
-	}
-	rgba := image.NewRGBA(background.Bounds())
-	draw.Draw(rgba, rgba.Bounds(), background, image.Point{}, draw.Src)
-	drawer := font.Drawer{Dst: rgba, Src: image.NewUniform(ink), Face: face, Dot: fixed.P(position.X, position.Y)}
-	drawer.DrawString(text)
-	frame.rgba = rgba
-	return frame, nil
-}
+// DialogueText converts the text the puppet files hold.
+func DialogueText(text string) string { return nativeText(text) }
 
 func DrawNativePuppetChoices(frame IndexedFrame, choices []string) (IndexedFrame, error) {
 	if len(frame.Palette) <= 0xfa {
@@ -85,33 +48,6 @@ func DrawNativePuppetChoices(frame IndexedFrame, choices []string) (IndexedFrame
 	for index, choice := range choices {
 		drawer.Dot = fixed.P(8, 280+24*index)
 		drawer.DrawString(nativeText(choice))
-	}
-	frame.rgba = rgba
-	return frame, nil
-}
-
-func DrawNativePuppetChoiceBevel(frame IndexedFrame, index int) (IndexedFrame, error) {
-	if index < 0 || index >= 5 || len(frame.Palette) <= 0xfb {
-		return IndexedFrame{}, fmt.Errorf("puppet choice bevel index %d or palette is invalid", index)
-	}
-	background, err := frame.rgbaImage()
-	if err != nil {
-		return IndexedFrame{}, err
-	}
-	rgba := image.NewRGBA(background.Bounds())
-	draw.Draw(rgba, rgba.Bounds(), background, image.Point{}, draw.Src)
-	pen := color.RGBAModel.Convert(frame.Palette[0xfb]).(color.RGBA)
-	rect := image.Rect(0, 264+24*index, 512, 288+24*index).Intersect(rgba.Bounds())
-	for y := rect.Min.Y; y < rect.Max.Y; y++ {
-		for x := rect.Min.X; x < rect.Max.X; x++ {
-			if x-rect.Min.X >= 3 && rect.Max.X-1-x >= 3 && y-rect.Min.Y >= 3 && rect.Max.Y-1-y >= 3 {
-				continue
-			}
-			offset := rgba.PixOffset(x, y)
-			rgba.Pix[offset] ^= pen.R
-			rgba.Pix[offset+1] ^= pen.G
-			rgba.Pix[offset+2] ^= pen.B
-		}
 	}
 	frame.rgba = rgba
 	return frame, nil

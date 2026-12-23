@@ -1,4 +1,5 @@
 {
+ "start": "global day,clock,phase\nday=2\nclock=2\nphase=2\nsendtostage(initall(\"town\",\"town.set\"))\nopentrackfile(\"mine.snd\")\nsendtostage(gotospecial(\"hub.set\",\"scene c4\",\"east\"))",
  "actions": [
   {
    "type": "wait",

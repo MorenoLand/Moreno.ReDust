@@ -25,6 +25,9 @@ type ActorRecord struct {
 	Heading int16
 	// Position is +0x1A..+0x1E (FUN_0040B6B0, FUN_0040B7B0).
 	Position [3]int16
+	// AnchorX and AnchorY are +0x16 and +0x14: the screen point actorxy gives an actor
+	// that is not placed in a set (FUN_0040BA60).
+	AnchorX, AnchorY int16
 	// Pose is the pose name; actorpose resets Frame (+0x26) to 0.
 	Pose  string
 	Frame int16
@@ -63,39 +66,12 @@ type ActorRecord struct {
 	Job *ActorJob
 }
 
-// ActorJobMode distinguishes the native job kinds.
-type ActorJobMode uint8
-
-const (
-	// ActorJobWalk is "walktostar": a straight walk in the current set.
-	ActorJobWalk ActorJobMode = iota + 1
-	// ActorJobNoData is "walknodata": a walk queued while the actor's set is
-	// not current; it completes once that set is open.
-	ActorJobNoData
-	// ActorJobTurn is turntodeg's turn job.
-	ActorJobTurn
-)
-
-// ActorJob is one native walk/turn slot.
-type ActorJob struct {
-	Mode    ActorJobMode
-	Target  string
-	Heading int16
-	Walk    *NativeActorWalkJob
-	// Path is set instead of Walk for a "walkonpath" job.
-	Path *NativePathWalk
-	Paused  bool
-	// TurnDone marks that a walk's initial turn to the route bearing finished.
-	TurnDone bool
-	// Pause is the pausewalk count (FUN_004106B0).
-	Pause int16
-}
-
 // ScriptActors holds every loaded actor, keyed case-insensitively as
 // FUN_0040D730 resolves them.
 type ScriptActors struct {
 	actors map[string]*ActorRecord
 	order  []string
+	jobs   [16]*ActorRecord
 }
 
 func NewScriptActors() *ScriptActors {
@@ -115,9 +91,11 @@ func (t *ScriptActors) Add(actor *ActorRecord) {
 // in the load order moves into the freed slot. An unknown name is a no-op.
 func (t *ScriptActors) Remove(name string) {
 	key := strings.ToLower(name)
-	if _, exists := t.actors[key]; !exists {
+	actor, exists := t.actors[key]
+	if !exists {
 		return
 	}
+	t.StopJob(actor)
 	for index, entry := range t.order {
 		if entry == key {
 			last := len(t.order) - 1
@@ -196,11 +174,6 @@ func (a *ActorRecord) HasPose(name string) bool {
 	return false
 }
 
-// StopJob is FUN_0040F6A0 for one actor: cancel its walk or turn.
-func (a *ActorRecord) StopJob() {
-	a.Job = nil
-}
-
 // nativeName checks the 15-byte limit every name setter enforces with
 // status 0x1A.
 func nativeName(value string) uint16 {
@@ -218,29 +191,25 @@ func (a *ActorRecord) String() string {
 // stamp; a save written before stamps existed has none, and the record keeps the one its
 // constructor minted.
 type ActorRecordState struct {
-	Visible     bool                  `json:"visible"`
-	Placed      bool                  `json:"placed"`
-	Heading     int16                 `json:"heading"`
-	Position    [3]int16              `json:"position"`
-	Pose        string                `json:"pose"`
-	Frame       int16                 `json:"frame"`
-	Speed       int16                 `json:"speed"`
-	Depth       int16                 `json:"depth"`
-	Scale       int32                 `json:"scale"`
-	TurnRate    int16                 `json:"turnRate"`
-	ZClip       int16                 `json:"zclip"`
-	HitboxWidth int16                 `json:"hitboxWidth"`
-	HitboxSide  int16                 `json:"hitboxSide"`
-	Stamp       uint32                `json:"stamp,omitempty"`
-	Value       int32                 `json:"value"`
-	Set         string                `json:"set"`
-	Star        string                `json:"star"`
-	Owner       string                `json:"owner"`
-	JobMode     ActorJobMode          `json:"jobMode,omitempty"`
-	JobTarget   string                `json:"jobTarget,omitempty"`
-	JobHeading  int16                 `json:"jobHeading,omitempty"`
-	JobWalk     *NativeActorWalkState `json:"jobWalk,omitempty"`
-	JobPath     *NativePathWalkState  `json:"jobPath,omitempty"`
+	Visible     bool           `json:"visible"`
+	Placed      bool           `json:"placed"`
+	Heading     int16          `json:"heading"`
+	Position    [3]int16       `json:"position"`
+	Pose        string         `json:"pose"`
+	Frame       int16          `json:"frame"`
+	Speed       int16          `json:"speed"`
+	Depth       int16          `json:"depth"`
+	Scale       int32          `json:"scale"`
+	TurnRate    int16          `json:"turnRate"`
+	ZClip       int16          `json:"zclip"`
+	HitboxWidth int16          `json:"hitboxWidth"`
+	HitboxSide  int16          `json:"hitboxSide"`
+	Stamp       uint32         `json:"stamp,omitempty"`
+	Value       int32          `json:"value"`
+	Set         string         `json:"set"`
+	Star        string         `json:"star"`
+	Owner       string         `json:"owner"`
+	Job         *ActorJobState `json:"job,omitempty"`
 }
 
 // Snapshot returns the persisted state of the named actors.
@@ -252,17 +221,7 @@ func (t *ScriptActors) Snapshot(names []string) map[string]ActorRecordState {
 			continue
 		}
 		state := ActorRecordState{Visible: actor.Visible, Placed: actor.Placed, Heading: actor.Heading, Position: actor.Position, Pose: actor.Pose, Frame: actor.Frame, Speed: actor.Speed, Depth: actor.Depth, Scale: actor.Scale, TurnRate: actor.TurnRate, ZClip: actor.ZClip, HitboxWidth: actor.HitboxWidth, HitboxSide: actor.HitboxSide, Stamp: actor.Stamp, Value: actor.Value, Set: actor.Set, Star: actor.Star, Owner: actor.Owner}
-		if job := actor.Job; job != nil {
-			state.JobMode, state.JobTarget, state.JobHeading = job.Mode, job.Target, job.Heading
-			if job.Walk != nil {
-				walk := job.Walk.Snapshot()
-				state.JobWalk = &walk
-			}
-			if job.Path != nil {
-				path := job.Path.Snapshot()
-				state.JobPath = &path
-			}
-		}
+		state.Job = t.jobState(actor)
 		states[strings.ToLower(name)] = state
 	}
 	return states
@@ -278,25 +237,17 @@ func (t *ScriptActors) Restore(states map[string]ActorRecordState) error {
 		actor.Visible, actor.Placed, actor.Heading, actor.Position = state.Visible, state.Placed, state.Heading, state.Position
 		actor.Pose, actor.Frame, actor.Speed, actor.Depth, actor.Scale = state.Pose, state.Frame, state.Speed, state.Depth, state.Scale
 		actor.TurnRate, actor.ZClip, actor.HitboxWidth, actor.HitboxSide, actor.Value = state.TurnRate, state.ZClip, state.HitboxWidth, state.HitboxSide, state.Value
-		actor.Set, actor.Star, actor.Owner, actor.Job = state.Set, state.Star, state.Owner, nil
+		actor.Set, actor.Star, actor.Owner = state.Set, state.Star, state.Owner
+		t.StopJob(actor)
 		if state.Stamp != 0 {
 			// The native load copies the saved rows back, stamps included (FUN_00422DE0 copies
 			// 0x29 dwords per row; FUN_004235C0 loads the actor table block).
 			actor.Stamp = state.Stamp
 		}
-		if state.JobMode != 0 {
-			job := &ActorJob{Mode: state.JobMode, Target: state.JobTarget, Heading: state.JobHeading}
-			if state.JobWalk != nil {
-				walk, err := RestoreNativeActorWalkJob(*state.JobWalk)
-				if err != nil {
-					return fmt.Errorf("saved script actor %q walk: %w", name, err)
-				}
-				job.Walk, job.TurnDone = walk, true
+		if state.Job != nil {
+			if err := t.restoreJob(actor, state.Job); err != nil {
+				return err
 			}
-			if state.JobPath != nil {
-				job.Path, job.TurnDone = RestoreNativePathWalk(*state.JobPath), true
-			}
-			actor.Job = job
 		}
 	}
 	return nil

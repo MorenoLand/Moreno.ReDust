@@ -168,24 +168,6 @@ func (in *Interpreter) StagePrefix(index int) (string, bool) {
 	return string(page[1:]), true
 }
 
-// FindFileInStagePrefixes is findfile's existence search, FUN_00415780. It appends
-// the name to the prefix of each slot in order, reading each prefix with prefixOf,
-// and answers true at the first candidate that exists. The name is not validated
-// first, unlike openstagefile, so a name the stage validator would refuse is still
-// searched.
-func FindFileInStagePrefixes(name string, prefixOf func(index int) (string, bool), exists func(candidate string) bool) bool {
-	for index := PathPrefixFirst; index <= PathPrefixLast; index++ {
-		prefix, ok := prefixOf(index)
-		if !ok {
-			continue
-		}
-		if exists(prefix + name) {
-			return true
-		}
-	}
-	return false
-}
-
 // Prop block field offsets, from FUN_00421820, which projects a prop to the
 // screen. The prop is addressed as a `short *`, so the indexes Ghidra prints are
 // doubled to reach byte offsets.
@@ -349,18 +331,6 @@ func (in *Interpreter) SetBootContextPages() error {
 		return fmt.Errorf("script context pages are unavailable")
 	}
 	return applyBootPathStatements(in.ContextPages)
-}
-
-// BootContextPageTexts is the save form of the boot state: the engine-start pages
-// with boot()'s path values applied. A save that carries no pages loads these. Such
-// a save predates the pages being saved, and the boot values are the nearest record
-// of them. Slots 6 and 7 are "appl:" here, which is an inference: the old save does
-// not say what a location script left in slot 6.
-func BootContextPageTexts() [][]byte {
-	pages := startupContextPages()
-	// The statements are fixed and within 1..8, so storing them cannot fail.
-	_ = applyBootPathStatements(pages)
-	return pages.Texts()
 }
 
 // Texts returns the text of each page, pages 0 through 8, without its length

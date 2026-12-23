@@ -30,6 +30,8 @@ type CastPoseFrameInfo struct {
 
 type CastActor struct {
 	Resource uint32
+	// Program is the actor's own script, record +0x26.
+	Program  uint32
 	Name     string
 	Selector string
 	Location string
@@ -113,7 +115,7 @@ func (w Workspace) OpenCast(name string) (Cast, error) {
 			}
 			poses[poseIndex] = CastPose{Name: poseName, Resource: poseResource}
 		}
-		actors[index] = CastActor{Resource: resource, Name: values[0], Selector: values[1], Location: values[2], Script: values[3], Poses: poses}
+		actors[index] = CastActor{Resource: resource, Program: binary.LittleEndian.Uint32(data[0x26:]), Name: values[0], Selector: values[1], Location: values[2], Script: values[3], Poses: poses}
 	}
 	if len(metadata) < 0x928 {
 		return Cast{}, fmt.Errorf("cast metadata is shorter than its script resource field")

@@ -114,25 +114,25 @@ func (t *ScriptProps) BallActive(name string) bool {
 
 // StepBalls runs one pass of every active ball, in slot order: FUN_00410980 is the
 // second loop table FUN_0040F4E0 runs at the pump rate.
-func (h *GameHost) StepBalls() error {
+func (h *GameHost) StepBalls() (uint16, error) {
 	if h.Props == nil {
-		return nil
+		return 0, nil
 	}
 	for index := range h.Props.Balls {
 		ball := &h.Props.Balls[index]
-		if !ball.Active {
+		if !ball.Active || ball.Pause != 0 {
 			continue
 		}
-		if err := h.stepBall(ball); err != nil {
-			return err
+		if status, err := h.stepBall(ball); err != nil || status != 0 {
+			return status, err
 		}
 	}
-	return nil
+	return 0, nil
 }
 
 // stepBall is one pass of FUN_00410980 for a ball: the lifetime, the motion, the
 // ground and cell tests, then the actor boxes and the player box.
-func (h *GameHost) stepBall(ball *PropBallJob) error {
+func (h *GameHost) stepBall(ball *PropBallJob) (uint16, error) {
 	ball.Lifetime--
 	if ball.Lifetime < 0 {
 		ball.Active = false
@@ -186,7 +186,7 @@ func (h *GameHost) stepBall(ball *PropBallJob) error {
 		return h.endBall(ball.Name, "player")
 	}
 	h.placeBall(ball)
-	return nil
+	return 0, nil
 }
 
 // ballMeetsActor is the actor loop of FUN_00410980: the first actor in table order
@@ -264,9 +264,9 @@ func (h *GameHost) ballMeetsPlayer(old, new [3]int32) bool {
 	return true
 }
 
-func (h *GameHost) endBall(name, message string) error {
+func (h *GameHost) endBall(name, message string) (uint16, error) {
 	if h.Env.EndBall == nil {
-		return fmt.Errorf("balls have no prop message sender")
+		return 0, fmt.Errorf("balls have no prop message sender")
 	}
 	return h.Env.EndBall(name, message)
 }
@@ -276,4 +276,18 @@ func absInt16(value int16) int16 {
 		return -value
 	}
 	return value
+}
+
+// PauseBall raises or lowers the pause count of the named ball, or of every ball for "all".
+func (t *ScriptProps) PauseBall(name string, pause bool) {
+	for index := range t.Balls {
+		ball := &t.Balls[index]
+		if !ball.Active || !strings.EqualFold(name, "all") && !strings.EqualFold(name, ball.Name) {
+			continue
+		}
+		ball.Pause = pauseAdjust(ball.Pause, pause)
+		if !strings.EqualFold(name, "all") {
+			return
+		}
+	}
 }

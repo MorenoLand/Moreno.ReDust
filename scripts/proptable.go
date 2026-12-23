@@ -214,11 +214,3 @@ func SetVisibleValue(state SetState) ValueResult {
 	}
 	return BoolResult(false)
 }
-
-// PointInSetWillTest reports whether the pointinset builtin will perform a real
-// hit test given the same two slots, which is exactly the condition its handler
-// tests. A script can therefore use setvisible to predict pointinset rather than
-// discovering it by getting a false it cannot interpret.
-func PointInSetWillTest(state SetState) bool {
-	return state.Active && state.Visible
-}

@@ -1,4 +1,5 @@
 {
+ "start": "global day,clock,phase,bulletcount,handitem\nday=2\nclock=2\nphase=2\nsendtostage(initall(\"town\",\"town.set\"))\npath(6,\"dust:target:\")\nbulletcount=6\nhanditem=\"gun\"\npropowner(\"gun\",\"stranger\")\npropowner(\"bullets\",\"stranger\")\npropvisible(\"gunhand\",true)\npropview(\"gunhand\",\"idle\")\npropxy(\"gunhand\",260,165)\nsendtostage(gotointerior(\"target.set\"))",
  "actions": [
   {
    "type": "wait",

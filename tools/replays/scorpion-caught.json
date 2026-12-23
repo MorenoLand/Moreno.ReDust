@@ -1,0 +1,52 @@
+{
+ "start": "global day,clock,phase,handitem,bottles,docphase\nday=2\nclock=2\nphase=2\nsendtostage(gotospecial(\"school.set\",\"\",\"\"))\nsendtoshop(\"inven\",giveinven(\"matchbox\",\"scorpion\"))\npath(6,\"dust:scorp:\")\npausewalk(\"all\",true)\npauseball(\"all\",true)\npauseloop(\"actor\",\"all\",true)\npauseloop(\"prop\",\"all\",true)\npauseloop(\"scene\",\"all\",true)\npauseloop(\"flat\",\"all\",true)\nscreentoblack(\"current\",30)\nsetvisible(false)\nclosestagefile()\nopenshopfile(\"scorp.prp\")\nopenstagefile(\"scorp.flt\")\nopentrackfile(\"scorp.snd\")\nblackscreen()\nvisualeffect(plain,0)\nblacktoscreen(\"stage\",30)",
+ "actions": [
+  {
+   "type": "wait",
+   "milliseconds": 6000
+  },
+  {
+   "type": "click",
+   "x": 125,
+   "y": 115
+  },
+  {
+   "type": "wait",
+   "milliseconds": 3000
+  },
+  {
+   "type": "click",
+   "x": 400,
+   "y": 110
+  },
+  {
+   "type": "wait",
+   "milliseconds": 3000
+  },
+  {
+   "type": "click",
+   "x": 90,
+   "y": 322
+  },
+  {
+   "type": "wait",
+   "milliseconds": 6000
+  },
+  {
+   "type": "assert",
+   "expect": {
+    "failures": 0,
+    "stage": "new",
+    "scriptProps": {
+     "matchbox": {
+      "owner": "stranger",
+      "degree": 1
+     },
+     "pages": {
+      "owner": "stranger"
+     }
+    }
+   }
+  }
+ ]
+}

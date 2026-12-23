@@ -120,28 +120,13 @@ func (b *SoundBank) ThemeName() string {
 	return string(metadata[nativeThemeNameOffset+1 : nativeThemeNameOffset+1+length])
 }
 
-// PlayLoop starts a sound that repeats until the returned player is closed.
-func (b *SoundBank) PlayLoop(context *ebitenaudio.Context, name string, volume uint8) (*Player, error) {
+// Start plays a sound on its own player, repeating while loop is set.
+func (b *SoundBank) Start(context *ebitenaudio.Context, name string, volume uint8, loop bool) (*Player, error) {
 	sound, err := b.Load(name)
 	if err != nil {
 		return nil, err
 	}
-	player, err := NewNativePlaylist(context, []NativeSound{sound}, []int{0}, 0)
-	if err != nil || player == nil {
-		return nil, err
-	}
-	player.SetVolume(float64(volume) / 255)
-	return player, nil
-}
-
-// PlayOne starts a sound once and returns its player so the caller can watch
-// whether it is still playing (currentvoice).
-func (b *SoundBank) PlayOne(context *ebitenaudio.Context, name string, volume uint8) (*Player, error) {
-	sound, err := b.Load(name)
-	if err != nil {
-		return nil, err
-	}
-	player, err := NewPlayer(context, sound.Samples, sound.Format)
+	player, err := NewSoundPlayer(context, sound.Samples, sound.Format, loop)
 	if err != nil {
 		return nil, err
 	}

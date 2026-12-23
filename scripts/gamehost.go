@@ -27,13 +27,8 @@ type GameHostEnv struct {
 	// Player and Camera are DAT_00459A6C and DAT_00459A78.
 	Player func() [3]int16
 	Camera func() [3]int16
-	// CameraState is what projected props (word 9 != 0) read for path B of
-	// pointinprop: the camera, its heading and pullback, the open set's name and
-	// its pointer rectangle. Nil leaves path B a documented gap.
-	CameraState func() CameraState
-	// ProjectedDepth is FUN_0040DB70 for one actor: its depth and whether it
-	// survives the cull.
-	ProjectedDepth func(actor *ActorRecord) (int16, bool)
+	// Distance projects a placed actor or prop: its depth, or 32000 when it is not on screen.
+	Distance func(owner any) (int32, error)
 	// BallBlocked reports whether a ball at cell (x, y) meets a backdrop: the set's
 	// view there has Flags set (FUN_00406B70 reads SetView.Flags at +8).
 	BallBlocked func(x, y int) bool
@@ -41,17 +36,13 @@ type GameHostEnv struct {
 	// height (DAT_00459A6C, DAT_00459A6E, DAT_00459A70).
 	PlayerCenter func() (x, y, z int32)
 	// EndBall sends a prop endball(message) the way a loop callback is sent.
-	EndBall func(name, message string) error
+	EndBall func(name, message string) (uint16, error)
 	// Frame is the frame() counter.
 	Frame func() int32
 	// ShiftKey reports whether a Shift key is down, the state FUN_0042EBA0 reads
 	// as GetKeyState(VK_SHIFT) < 0 for shiftkey. optionkey has no hook: its native
 	// callee always returns 0.
 	ShiftKey func() bool
-	// LeftButton reports whether the left mouse button is down, the state
-	// FUN_0042C7C0 reads as GetKeyState(VK_LBUTTON) < 0 after its pump. Nil makes
-	// button a gap.
-	LeftButton func() bool
 	// ControlDown reports whether a Control key is down, the state FUN_0042EB80
 	// reads as GetKeyState(VK_CONTROL) < 0 for commandkey. Nil makes commandkey
 	// report up (false), since the port has no keyboard source in that case.
@@ -59,12 +50,6 @@ type GameHostEnv struct {
 	// Heading is FUN_004113F0, the bearing from one point to another, in the
 	// convention the renderer draws headings with.
 	Heading func(from, to [3]int16) int16
-	// Chain returns an actor's [actor script, cast script] frames
-	// (FUN_0040CB60).
-	Chain func(actor *ActorRecord) ([]ScriptFrame, error)
-	// Presenter shows conversations; PuppetFile reads a PUP's script table.
-	Presenter  PuppetPresenter
-	PuppetFile func(file string) (assets.PuppetFile, error)
 	// Palette is the live screen palette and the open set's palette, which
 	// mixclut blends. Nil makes mixclut a gap.
 	Palette ScreenPaletteHost
@@ -76,8 +61,7 @@ type GameHostEnv struct {
 	// Program loads a script resource from a container.
 	Program func(file string, resource uint32) (*Program, error)
 	// Shop resolves an open shop's script (FUN_00421520).
-	Shop       func(name string) (file string, resource uint32, ok bool)
-	PropScript func(name string) (file string, resource uint32, shop string, ok bool)
+	Shop func(name string) (file string, resource uint32, ok bool)
 	// PropInstance registers an instance of a prop under a new name and returns
 	// the status propinstance reports.
 	PropInstance func(source, name string) (status uint16, added bool)
@@ -90,12 +74,6 @@ type GameHostEnv struct {
 	// PlayerHeading is DAT_00459A6A; Vector is FUN_00406B10/FUN_00406B40.
 	PlayerHeading func() int16
 	Vector        func(heading, length int16) (dx, dy int16)
-	// Managed reports whether an actor runs from its shipped scripts. Actors
-	// that do not still have hand-written behavior in the game, so messages and
-	// jobs addressed to them are accepted and ignored.
-	Managed func(name string) bool
-	// CastScript resolves sendtocast's target by the cast's own name.
-	CastScript func(name string) (*Program, bool, error)
 	// CastCount is DAT_004599E4, the number of casts in the cast table, which
 	// countcasts returns.
 	CastCount func() int
@@ -108,15 +86,8 @@ type GameHostEnv struct {
 	// the shop. Each record names its cache and its block keys. Nil makes the
 	// warm-ups unavailable.
 	WarmRecords func(statement, name string) ([]assets.WarmRecord, error)
-	// OpenSetFile opens a set by file name ("hotlower.set", "nite.set") at its
-	// start view; StageScript returns the script a stage message runs against;
-	// AdvanceDay runs the day advance and Busy reports engine work (movies,
-	// fades, transitions) a blocking command should wait out.
-	OpenSetFile func(name string) error
-	StageScript func(name string) (*Program, error)
-	BootScript  func() (*Program, error)
-	// Theme is the playing theme's name, "" when none.
-	Theme      func() string
+	// Theme is the first segment's name of the playing theme (currenttheme(1)), "" when none.
+	Theme func() string
 	// ThemeName is the playing theme's own name (currenttheme(2)).
 	ThemeName func() string
 	// ThemeVolume is themevol's effect (FUN_0040E9E0): level 0..255 for every
@@ -127,14 +98,10 @@ type GameHostEnv struct {
 	// HaltTheme and PlayTheme are halttheme (FUN_0040E8B0) and playtheme
 	// (FUN_0040E6F0, which starts a named theme that has tracks).
 	HaltTheme func()
-	PlayTheme func(name string)
 	// ActionFrame is actionframe(n) (FUN_00415840): whether the last movie
 	// latched action marker n (1 or 2). ok is false for an index the port does
 	// not track.
 	ActionFrame func(n int) (latched, ok bool)
-	// SceneMove starts a player movement (1 left, 2 right, 3 straight,
-	// 4 backwards) as currentscene("strait") and its siblings do.
-	SceneMove func(code int)
 	// Instanced is told when actorinstance adds an actor, so the caller can
 	// give it the source's cast data.
 	Instanced func(source, name string)
@@ -150,26 +117,7 @@ type GameHostEnv struct {
 	// from the actor's current star ("resume" joins any path ending there at
 	// the actor's position), or false when the set has none.
 	ResolvePath func(set, star, actorStar string, position [3]int16) (*assets.Path, bool)
-	// SceneChain is sendtoscene's [scene script, set script] chain for the
-	// named scene; found is false when the set has no such scene.
-	SceneChain func(name string) (chain []ScriptFrame, found bool, err error)
-	// SetScript is the open set's script (the u32 at SET metadata +0x1B78, DAT_00459A48)
-	// that sendtosetfx and sendtoset run a message against.
-	SetScript func() (*Program, error)
-	// FloorScript is the area script the set's table at +0x1B8C holds for a floor index
-	// (0..31), which sendtofloorfx runs. found is false for an index past the table.
-	FloorScript func(index int) (program *Program, found bool, err error)
 
-	AdvanceDay func() error
-	Busy       func() bool
-	// View is the player's scene name and facing ("north".."west");
-	// SetView moves the player to a scene and facing (currentscene,
-	// currentdir).
-	View    func() (scene, direction string)
-	SetView func(scene, direction string) error
-	// Sync publishes the engine's globals to the interpreter, for blocking
-	// commands that resume after the player changed engine state.
-	Sync func() error
 	// SetSize is the open set's metadata words that setwidth (offset 0x26,
 	// FUN_0041B450) and setheight (offset 0x28, FUN_0041B4A0) read. open is
 	// false when no set is loaded.
@@ -181,23 +129,6 @@ type GameHostEnv struct {
 	// (FUN_00425A00). The native TextOutA draws onto the DC, so the host draws the
 	// text on the frame it currently owns. Nil leaves drawstring unimplemented.
 	DrawString func(draw TextDraw) error
-	// FreeMemory is the host's memory reading that freemem takes the minimum of
-	// (FUN_0042C420, through GlobalMemoryStatus): the page file's available
-	// bytes, the available virtual bytes and the total physical bytes. The
-	// reading is live and host-dependent by design. Nil makes freemem a gap.
-	FreeMemory assets.NativeMemoryStatus
-	// ProcessorType is the host's processor type, the dwProcessorType that
-	// machinespeed returns (FUN_004279D0). Nil makes machinespeed a gap.
-	ProcessorType func() uint32
-	// CacheCounts is the APPL cache's counts for cacheinfo: the manager (node)
-	// count, and the cached rows whose reference count is positive and the rows
-	// at zero or below. Nil makes cacheinfo a gap for the counts it reads.
-	CacheCounts func() (nodes, referenced, unreferenced int)
-	// Sound plays a UNILIB sound by name (voicesound, singlesound, ...).
-	Sound func(name string) error
-	// CastManaged reports whether any of a cast's actors run from their
-	// scripts; a cast with none keeps its hand-written behavior.
-	CastManaged func(name string) bool
 	// CurrentFlat is the open flat's name (FUN_004125C0).
 	CurrentFlat func() string
 	// FlatCount is the open stage's flat count (the dword at +0x834 of its block,
@@ -213,17 +144,6 @@ type GameHostEnv struct {
 	// (FUN_00412110). FlatButtonName is a button's name, row +0x10 (FUN_00412210).
 	FlatButtonCount func(flat int) (int, error)
 	FlatButtonName  func(flat, index int) (string, error)
-	// FlatScript is the program of the flat at index, its record's script
-	// resource (dword 0 of the record, read by FUN_00412EE0). FlatButtonScript is
-	// the program of a button row, the row's script resource at +0x0C (FUN_00412A90).
-	// Both report ok false when the port cannot run that script, which leaves the
-	// flat message to Fallback (see gamehost_flats.go).
-	FlatScript       func(flat int) (program *Program, ok bool, err error)
-	FlatButtonScript func(flat, index int) (program *Program, ok bool, err error)
-	// FlatHandWritten reports a flat whose messages the port answers by hand
-	// (mainpanel and death, see mainScriptFallback in main.go). A value send to one
-	// of them has no port-side value, so sendtoflatfx and sendtobuttonfx report a gap.
-	FlatHandWritten func(name string) bool
 	// SceneCount is the open set's scene count (dword at +0x1C0C, FUN_0041B4F0). The
 	// bool is false when no set is open.
 	SceneCount func() (int, bool)
@@ -234,37 +154,11 @@ type GameHostEnv struct {
 	// returns it as a number. found is false when no view has the name. Nil makes
 	// scenefloor a gap.
 	SceneFloor func(name string) (word int16, found bool)
-	// Voice plays voicesound on the voice channel currentvoice reports.
-	Voice func(name string) error
 	// Tracks is the open track files and sound channels.
 	Tracks TrackHost
 	// StageOpen reports whether a stage is open (DAT_00459A00). pointinbutton
 	// returns 0x0B without one, before it evaluates its arguments.
 	StageOpen func() bool
-	// CloseStage clears the stage-open gate, the write FUN_00411A70 makes to
-	// DAT_00459A00 when closestagefile closes the stage. It is called only after the
-	// leave step has run with the stage still open. Nil makes closestagefile a gap.
-	CloseStage func()
-	// OpenStage is the install openstagefile performs: FUN_004178C0 validates and
-	// resolves the name (status 0x34, 0x2A or 0x31 comes back as the status), then
-	// FUN_00411900 installs the stage (the gate, the stage object and its name) and
-	// FUN_00413430(0) makes flat 0 current. The host loads the file through its
-	// workspace. status is 0 once the stage is installed. Nil makes openstagefile a gap.
-	OpenStage func(name string) (status uint16, err error)
-	// OpenShop is the install openshopfile performs (FUN_00420110). It returns the record
-	// name the open list keeps. CloseShop is closeshopfile's install (FUN_00420630) and
-	// returns the name of the record it closed. An unknown shop is status 0x0A.
-	OpenShop  func(name string) (shopName string, status uint16, err error)
-	CloseShop func(name string) (shopName string, status uint16, err error)
-	// OpenCast is opencastfile's install (FUN_0040BFA0) and CloseCast closecastfile's
-	// (FUN_0040C4C0). An unknown cast is status 0x0A on close.
-	OpenCast  func(name string) (status uint16, err error)
-	// ActorHitAt is the first projected actor under a packed point, as the frame draws it
-	// (the click test's order), with its depth, which is the actor's walk key. ActorHitIn reports whether one named projected actor holds
-	// the point, which pointinactor asks.
-	ActorHitAt func(packed uint32) (name string, depth int16, hit bool)
-	ActorHitIn func(name string, packed uint32) bool
-	CloseCast func(name string) (status uint16, err error)
 	// StageName is the open stage's name, DAT_00459A14: the header's Pascal name at
 	// 0x824, copied by FUN_00411900. FUN_00413230 gives the stage frame it as Me and
 	// Target. Nil makes the openstage frame use "stage".
@@ -273,18 +167,21 @@ type GameHostEnv struct {
 	// (FUN_00413530 by name, then the block the flat's record names). found is
 	// false for a flat the stage does not have.
 	FlatButtons func(flat string) (buttons []SceneButton, found bool, err error)
-	// PropPoint resolves the prop pointinprop names, from the prop table and store
-	// the draw reads, with the frame FUN_00421B70 selects for it. found is false for
-	// a name the prop table does not have (status 0x0A). A nil hook makes
-	// pointinprop a gap.
-	PropPoint func(name string) (record PropPointRecord, found bool, err error)
-	// Fallback handles opcodes this host does not; nil makes them gaps.
-	Fallback ScriptHost
 	// Log receives diagnostics when non-nil.
 	Log func(format string, args ...any)
+	// Idle lets the clock, the input and the picture move on while a statement waits.
+	Idle func()
+	// Pump runs one pass of the world: walks, balls, loops and one picture.
+	Pump func() (uint16, error)
 	// Dialogs shows the boxes notedialog and questiondialog raise; the script
 	// waits in them until the player closes one.
 	Dialogs DialogPresenter
+	// CacheCounts is the open resource files, then their used and unused cached entries.
+	CacheCounts func() (nodes, referenced, unreferenced int)
+	// PropShop names the shop a prop came from.
+	PropShop func(name string) string
+	// PuppetScripts lists the open conversation's scripts; open is false without one.
+	PuppetScripts func() (names []string, open bool)
 }
 
 // GameHost executes script commands against the actor table, the loop
@@ -315,30 +212,12 @@ type GameHost struct {
 	// context holds the result slot DAT_00459720 (ResultBuffer) that the result
 	// statement and value and the hittest value share.
 	context ScriptContextState
-	// resultStale is set when indextoactor or indextoprop succeeds but cannot name the
-	// slot's content: the cast or prop hook is missing, or the prop's owner is unknown.
-	// result() then reports a gap until a writer stores a value.
-	resultStale bool
 	// Props is the prop table scripts read and write; the game keeps its own
 	// copies of owner and degree in step around script runs.
-	Props      *ScriptProps
-	task       *ScriptTask
-	puppet     *puppetSession
-	passWanted bool
-	// setVisible is DAT_00459A26, the flag setvisible writes and pointinset gates
-	// on. FUN_004195F0 sets it to 1 when a set opens, which OpenSet mirrors. The
-	// zero value matches the native zero held before any set has opened.
-	setVisible bool
+	Props *ScriptProps
 	// cursorCount is the Win32 display count that showcursor and hidecursor
 	// move; the cursor shows at zero or more.
 	cursorCount int
-	// pending is the window procedure's input queue, and leftDown is the left
-	// button state stilldown reads when no button-up record is pending.
-	pending  pendingTable
-	leftDown bool
-	// mousePoint is the packed cursor point the last mouse state carried (y low, x high),
-	// which mouse() answers. The native reads the live cursor, so this is the frame's point.
-	mousePoint uint32
 }
 
 // setRect reads the set gate and the pointer rectangle through the host hook.
@@ -347,10 +226,6 @@ func (h *GameHost) setRect() (Rect, bool) {
 		return Rect{}, false
 	}
 	return h.Env.SetRect()
-}
-
-func (h *GameHost) managed(name string) bool {
-	return h.Env.Managed == nil || h.Env.Managed(name)
 }
 
 func (h *GameHost) logf(format string, args ...any) {
@@ -437,13 +312,9 @@ func (h *GameHost) placeAtStar(actor *ActorRecord) {
 // stopJobs is FUN_0040F6A0: "all" cancels every job.
 func (h *GameHost) stopJobs(name string) {
 	if strings.EqualFold(name, "all") {
-		for _, key := range h.Actors.Names() {
-			h.Actors.actors[key].StopJob()
-		}
-		return
-	}
-	if actor, status := h.Actors.Lookup(name); status == 0 {
-		actor.StopJob()
+		h.Actors.StopAllJobs()
+	} else if actor, status := h.Actors.Lookup(name); status == 0 {
+		h.Actors.StopJob(actor)
 	}
 }
 
@@ -454,82 +325,6 @@ func (h *GameHost) Command(call *ScriptCall) (int, uint16, error) {
 		h.Env.Diagnose(fmt.Sprintf("%s returned status %#x", opcodeName(call), status))
 	}
 	return consumed, status, err
-}
-
-// fileNameCommand is the body the open and close file commands share. It takes one
-// string argument, which must be a string (0x0E otherwise), and hands its text to run.
-// wired is false when the hook is missing, which is a gap before anything is evaluated.
-func (h *GameHost) fileNameCommand(call *ScriptCall, wired bool, run func(name string) (uint16, error)) (int, uint16, error) {
-	if call.Kind(call.Start+1) != opOpen {
-		return 0, ScriptStatusMalformed, nil
-	}
-	if !wired {
-		return 0, 0, h.gap(call)
-	}
-	record, used, status, err := call.Eval(call.Start + 2)
-	if err != nil || status != 0 {
-		return 0, status, err
-	}
-	if record.Kind != ValueTypeString {
-		return 0, StatusWrongOperandType, nil
-	}
-	name, status, err := call.Interpreter.Value(record)
-	if err != nil || status != 0 {
-		return 0, status, err
-	}
-	if status, err := run(name.Text); err != nil || status != 0 {
-		return 0, status, err
-	}
-	closeAt := call.Start + 2 + used
-	if call.Kind(closeAt) != opClose {
-		return 0, ScriptStatusMalformed, nil
-	}
-	return closeAt + 1 - call.Start, 0, nil
-}
-
-// shopFileCommand is openshopfile (FUN_00420110) and closeshopfile (FUN_00420630). An
-// open adds its shop to the open list, and a close removes the matching shop record.
-// The list is the one countshops and indextoshop read.
-func (h *GameHost) shopFileCommand(call *ScriptCall, open bool) (int, uint16, error) {
-	return h.fileNameCommand(call, h.Env.OpenShop != nil && h.Env.CloseShop != nil, func(name string) (uint16, error) {
-		if open {
-			shopName, status, err := h.Env.OpenShop(name)
-			if err != nil || status != 0 {
-				return status, err
-			}
-			h.Shops = append(h.Shops, shopName)
-			return 0, nil
-		}
-		shopName, status, err := h.Env.CloseShop(name)
-		if err != nil || status != 0 {
-			return status, err
-		}
-		h.removeShop(shopName)
-		return 0, nil
-	})
-}
-
-// castFileCommand is opencastfile (FUN_0040BFA0) and closecastfile (FUN_0040C4C0).
-func (h *GameHost) castFileCommand(call *ScriptCall, open bool) (int, uint16, error) {
-	return h.fileNameCommand(call, h.Env.OpenCast != nil && h.Env.CloseCast != nil, func(name string) (uint16, error) {
-		if open {
-			return h.Env.OpenCast(name)
-		}
-		return h.Env.CloseCast(name)
-	})
-}
-
-// removeShop takes a shop out of the open list the way FUN_00420630 does: the last record
-// is copied into the freed slot and the count drops.
-func (h *GameHost) removeShop(name string) {
-	for index, shop := range h.Shops {
-		if strings.EqualFold(shop, name) {
-			last := len(h.Shops) - 1
-			h.Shops[index] = h.Shops[last]
-			h.Shops = h.Shops[:last]
-			return
-		}
-	}
 }
 
 func (h *GameHost) command(call *ScriptCall) (int, uint16, error) {
@@ -698,7 +493,7 @@ func (h *GameHost) command(call *ScriptCall) (int, uint16, error) {
 		return consumed, 0, nil
 	case "actorxy":
 		// FUN_0040BA60: a name and two numbers (0x0E otherwise). The actor's jobs stop, its
-		// two position words take x and y, word 9 (placed) is cleared, and a depth of 0 or
+		// two anchor words take x and y, word 9 (placed) is cleared, and a depth of 0 or
 		// more is set to -1, as the native clamp does (FUN_0040D800 writes the record back).
 		actor, args, consumed, status, err := h.actorArgs(call, 3)
 		if err != nil || status != 0 {
@@ -708,7 +503,7 @@ func (h *GameHost) command(call *ScriptCall) (int, uint16, error) {
 			return 0, ScriptStatusWrongType, nil
 		}
 		h.stopJobs(actor.Name)
-		actor.Position[0], actor.Position[1] = int16(args[1].Int), int16(args[2].Int)
+		actor.AnchorX, actor.AnchorY = int16(args[1].Int), int16(args[2].Int)
 		actor.Placed = false
 		if actor.Depth >= 0 {
 			actor.Depth = -1
@@ -812,9 +607,6 @@ func (h *GameHost) command(call *ScriptCall) (int, uint16, error) {
 		if nativeName(args[1].Text) != 0 || nativeName(args[2].Text) != 0 {
 			return 0, 0x1a, nil
 		}
-		if kind == LoopKindActor && !h.managed(args[1].Text) {
-			return consumed, 0, nil
-		}
 		if args[3].Kind != 4 {
 			return 0, ScriptStatusWrongType, nil
 		}
@@ -833,9 +625,6 @@ func (h *GameHost) command(call *ScriptCall) (int, uint16, error) {
 		kind, ok := LoopKindByName(args[0].Text)
 		if !ok {
 			return 0, 0x0a, nil
-		}
-		if kind == LoopKindActor && !strings.EqualFold(args[1].Text, "all") && !h.managed(args[1].Text) {
-			return consumed, 0, nil
 		}
 		h.Loops.Stop(kind, args[1].Text)
 		return consumed, 0, nil
@@ -860,18 +649,6 @@ func (h *GameHost) command(call *ScriptCall) (int, uint16, error) {
 		}
 		if h.Env.HaltTheme != nil {
 			h.Env.HaltTheme()
-		}
-		return consumed, 0, nil
-	case "playtheme":
-		args, consumed, status, err := call.Args()
-		if err != nil || status != 0 {
-			return 0, status, err
-		}
-		if len(args) != 1 || args[0].Kind != 3 {
-			return 0, ScriptStatusMalformed, nil
-		}
-		if h.Env.PlayTheme != nil {
-			h.Env.PlayTheme(args[0].Text)
 		}
 		return consumed, 0, nil
 	case "soundvol":
@@ -925,8 +702,7 @@ func (h *GameHost) command(call *ScriptCall) (int, uint16, error) {
 		if args[1].Kind != 4 {
 			return 0, ScriptStatusWrongType, nil
 		}
-		actor.Job = &ActorJob{Mode: ActorJobTurn, Target: actor.Star, Heading: int16(args[1].Int & 0xff)}
-		return consumed, 0, nil
+		return consumed, h.turnToDegree(actor, int16(args[1].Int&0xff)), nil
 	case "walktostar":
 		actor, args, consumed, status, err := h.actorArgs(call, 2)
 		if err != nil || status != 0 {
@@ -943,43 +719,6 @@ func (h *GameHost) command(call *ScriptCall) (int, uint16, error) {
 			return 0, status, err
 		}
 		return consumed, 0, nil
-	case "sendtoset":
-		return h.sendToSetFx(call, nil)
-	case "sendtofloor":
-		return h.sendToFloorFx(call, nil)
-	case "stagevisible":
-		return h.stageVisibleCommand(call)
-	case "closestagefile":
-		return h.closeStageCommand(call)
-	case "openshopfile", "closeshopfile":
-		return h.shopFileCommand(call, name == "openshopfile")
-	case "opencastfile", "closecastfile":
-		return h.castFileCommand(call, name == "opencastfile")
-	case "openstagefile":
-		return h.openStageCommand(call)
-	case "sendtoactor":
-		return h.sendToActor(call)
-	case "sendtoscene":
-		return h.sendToScene(call)
-	case "sendtoflat":
-		return h.sendToFlat(call)
-	case "sendtobutton":
-		return h.sendToButton(call)
-	case "sendtocast":
-		if target, _, skipped, status, err := call.SendParts(); err == nil && status == 0 && h.Env.CastManaged != nil && !h.Env.CastManaged(target.Text) {
-			return skipped, 0, nil
-		}
-		consumed, status, err := h.sendToScript(call, "Cast Script: ", func(name string) (*Program, string, uint16, error) {
-			if h.Env.CastScript == nil {
-				return nil, "", 0, fmt.Errorf("sendtocast has no cast table")
-			}
-			program, ok, err := h.Env.CastScript(name)
-			if err != nil || !ok {
-				return nil, "", 0x0a, err
-			}
-			return program, strings.ToLower(name), 0, nil
-		}, nil)
-		return consumed, status, err
 	}
 	if consumed, status, handled, err := h.hostCommand(name, call); handled {
 		return consumed, status, err
@@ -999,101 +738,7 @@ func (h *GameHost) command(call *ScriptCall) (int, uint16, error) {
 	if consumed, status, handled, err := h.worldCommand(name, call); handled {
 		return consumed, status, err
 	}
-	if h.Env.Fallback != nil {
-		return h.Env.Fallback.Command(call)
-	}
 	return 0, 0, h.gap(call)
-}
-
-// walkToStar is FUN_0040FF40. An actor outside the open set gets a
-// walknodata job that finishes once its set opens; otherwise the star is
-// resolved and a straight walk is queued from the current position.
-func (h *GameHost) walkToStar(actor *ActorRecord, star string) (uint16, error) {
-	if !strings.EqualFold(actor.Set, h.currentSet()) {
-		actor.Job = &ActorJob{Mode: ActorJobNoData, Target: star, Heading: actor.Heading}
-		return 0, nil
-	}
-	if h.Env.ResolveStar == nil {
-		return 0, fmt.Errorf("walktostar has no star resolver")
-	}
-	// FUN_0041BA70 looks for a stored path between the actor's star and the
-	// destination first; only without one does the actor walk straight.
-	if _, literal := parseCoordinateStar(star); !literal && h.Env.ResolvePath != nil && h.Env.Heading != nil {
-		if path, found := h.Env.ResolvePath(actor.Set, star, actor.Star, actor.Position); found && len(path.Points) >= 2 {
-			heading := h.Env.Heading(path.Points[0], path.Points[1])
-			actor.Job = &ActorJob{Mode: ActorJobWalk, Target: star, Heading: heading, Path: NewNativePathWalk(path, actor.Speed)}
-			return 0, nil
-		}
-	}
-	// FUN_0041B960 accepts a literal "x,y,z" destination, after which the
-	// job's star is "custom"; otherwise the star is a named location.
-	destination, ok := parseCoordinateStar(star)
-	if ok {
-		star = "custom"
-	} else if destination, ok = h.Env.ResolveStar(actor.Set, star); !ok {
-		return 0x0a, nil
-	}
-	if h.Env.Heading == nil {
-		return 0, fmt.Errorf("walktostar has no bearing function")
-	}
-	heading := h.Env.Heading(actor.Position, destination)
-	walk := NewNativeActorWalkJob(actor.Position, destination, heading, actor.Speed)
-	actor.Job = &ActorJob{Mode: ActorJobWalk, Target: star, Heading: heading, Walk: &walk}
-	return 0, nil
-}
-
-// sendToActor is FUN_0040CB60: `sendtoactor(name, message(args))` runs the
-// message against [actor script, cast script] with the caller's frame and
-// locals evaluating the arguments.
-func (h *GameHost) sendToActor(call *ScriptCall) (int, uint16, error) {
-	if call.Kind(call.Start+1) != opOpen {
-		return 0, ScriptStatusMalformed, nil
-	}
-	target, consumed, status, err := call.Eval(call.Start + 2)
-	if err != nil || status != 0 {
-		return 0, status, err
-	}
-	value, status, err := call.Interpreter.Value(target)
-	if err != nil || status != 0 {
-		return 0, status, err
-	}
-	if value.Kind != 3 {
-		return 0, ScriptStatusWrongType, nil
-	}
-	message := call.Start + 2 + consumed
-	if call.Kind(message) != opComma {
-		return 0, ScriptStatusMissingComma, nil
-	}
-	message++
-	actor, status := h.Actors.Lookup(value.Text)
-	if status != 0 && h.managed(value.Text) {
-		return 0, status, nil
-	}
-	// An actor the port does not track (the instances actorinstance makes,
-	// such as horse2) is as unmanaged as a hand-written one.
-	if status != 0 || !h.managed(actor.Name) {
-		// Hand-written actors keep their own behavior; skip the message.
-		end, status, err := ParenthesizedBlockScan(call.Program.Records, call.Start+1)
-		if err != nil || status != 0 {
-			return 0, status, err
-		}
-		return end - call.Start, 0, nil
-	}
-	if h.Env.Chain == nil {
-		return 0, 0, fmt.Errorf("sendtoactor has no chain provider")
-	}
-	chain, err := h.Env.Chain(actor)
-	if err != nil {
-		return 0, 0, err
-	}
-	used, status, err := call.Interpreter.Call(chain, call.Chain, call.FrameIndex, call.Locals, call.Program, message)
-	if err != nil || status != 0 {
-		return 0, status, err
-	}
-	if call.Kind(message+used) != opClose {
-		return 0, ScriptStatusMalformed, nil
-	}
-	return message + used + 1 - call.Start, 0, nil
 }
 
 // packPoint packs x and y into a point dword the way the native reads it: x is the
@@ -1147,24 +792,6 @@ func (h *GameHost) value(call *ScriptCall) (Record, int, uint16, error) {
 		return record, consumed, status, err
 	}
 	switch name {
-	case "pointinset":
-		// FUN_0041B330: the argument must be numeric (0x0E) and gives no result
-		// otherwise. The result is a type-2 boolean, false unless a set is open
-		// (DAT_00459A24) and DAT_00459A26 is set, and otherwise the hit test of
-		// the packed point on the set's pointer rectangle.
-		args, consumed, status, err := call.Args()
-		if err != nil || status != 0 {
-			return Record{}, 0, status, err
-		}
-		if len(args) != 1 {
-			return Record{}, 0, ScriptStatusWrongType, nil
-		}
-		rect, open := h.setRect()
-		result, status := PointInSetValue(args[0].Kind, uint32(args[0].Int), SetState{Active: open, Visible: h.setVisible}, rect)
-		if status != 0 {
-			return Record{}, 0, status, nil
-		}
-		return result.Record(), consumed, 0, nil
 	case "pointinstage":
 		// FUN_00412690: the argument must be numeric (0x0E) and gives no result otherwise.
 		// The result is a type-2 boolean: false unless a stage is open (DAT_00459A00) and
@@ -1215,13 +842,37 @@ func (h *GameHost) value(call *ScriptCall) (Record, int, uint16, error) {
 			if !actor.Placed {
 				return number(int32(actor.Depth), consumed)
 			}
-			if h.Env.ProjectedDepth != nil {
-				if depth, ok := h.Env.ProjectedDepth(actor); ok {
-					return number(int32(depth), consumed)
-				}
-			}
-			return number(32000, consumed)
+			distance, err := h.Env.Distance(actor)
+			return Record{Kind: 4, Data: uint32(distance)}, consumed, 0, err
 		}
+	case "actorhitbox":
+		// FUN_0040BD50: number 1 reads the z half-size and 2 the x and y one; "player" has its own box.
+		args, consumed, status, err := call.Args()
+		if err != nil || status != 0 {
+			return Record{}, 0, status, err
+		}
+		if len(args) != 2 {
+			return Record{}, 0, ScriptStatusMalformed, nil
+		}
+		if args[0].Kind != 3 || args[1].Kind != 4 {
+			return Record{}, 0, ScriptStatusWrongType, nil
+		}
+		box := [2]int16{}
+		if strings.EqualFold(args[0].Text, "player") {
+			if h.Props != nil {
+				box = h.Props.PlayerBox
+			}
+		} else {
+			actor, status := h.Actors.Lookup(args[0].Text)
+			if status != 0 {
+				return Record{}, 0, status, nil
+			}
+			box = [2]int16{actor.HitboxWidth, actor.HitboxSide}
+		}
+		if args[1].Int != 1 && args[1].Int != 2 {
+			return Record{}, 0, ScriptStatusWrongType, nil
+		}
+		return number(int32(box[args[1].Int-1]), consumed)
 	case "keyaborts":
 		return h.keyAbortsValue(call)
 	case "findfile":
@@ -1261,23 +912,8 @@ func (h *GameHost) value(call *ScriptCall) (Record, int, uint16, error) {
 		if !prop.Projected {
 			return number(int32(prop.Walker), consumed)
 		}
-		distance := int32(32000)
-		if h.Env.PropPoint != nil {
-			record, found, err := h.Env.PropPoint(prop.Name)
-			if err != nil {
-				return Record{}, 0, 0, err
-			}
-			if found && record.Visible {
-				cull, listed, err := h.projectedPropCull(record)
-				if err != nil {
-					return Record{}, 0, 0, err
-				}
-				if listed {
-					distance = int32(cull.depth)
-				}
-			}
-		}
-		return number(distance, consumed)
+		distance, err := h.Env.Distance(prop)
+		return Record{Kind: 4, Data: uint32(distance)}, consumed, 0, err
 	case "sqrt":
 		args, consumed, status, err := call.Args()
 		if err != nil || status != 0 {
@@ -1567,14 +1203,6 @@ func (h *GameHost) value(call *ScriptCall) (Record, int, uint16, error) {
 			return Record{}, 0, 0, fmt.Errorf("props are unavailable")
 		}
 		return boolean(h.Props.BallActive(args[0].Text), consumed)
-	case "stilldown":
-		// FUN_00415E90: takes no argument and returns a type-2 result, 0 while a
-		// flag-4 pending record exists and otherwise the left button state.
-		_, consumed, status, err := call.Args()
-		if err != nil || status != 0 {
-			return Record{}, 0, status, err
-		}
-		return boolean(h.pending.stilldown(h.leftDown), consumed)
 	case "countprops":
 		_, consumed, status, err := call.Args()
 		if err != nil || status != 0 {
@@ -1830,21 +1458,8 @@ func (h *GameHost) value(call *ScriptCall) (Record, int, uint16, error) {
 		// FUN_00414F20 copies DAT_00459680 raw. FUN_00427FE0 sets it to 1 at startup,
 		// and no other code writes it, so the value is always true.
 		return Record{Kind: 2, Data: 1}, consumed, 0, nil
-	case "mouse":
-		// FUN_00415E20: the cursor as a packed point, type 4. It takes no argument.
-		_, consumed, status, err := call.Args()
-		if err != nil || status != 0 {
-			return Record{}, 0, status, err
-		}
-		return number(int32(h.mousePoint), consumed)
-	case "pointinactor":
-		return h.pointInActor(call)
 	case "pointinbutton":
 		return h.pointInButton(call)
-	case "pointinprop":
-		return h.pointInProp(call)
-	case "hittest":
-		return h.hitTest(call)
 	case "result":
 		return h.resultValue(call)
 	case "frame", "framerate":
@@ -1862,9 +1477,6 @@ func (h *GameHost) value(call *ScriptCall) (Record, int, uint16, error) {
 		}
 		return number(source(), consumed)
 	}
-	if value, consumed, status, handled, err := h.sendToValue(name, call); handled {
-		return value, consumed, status, err
-	}
 	if value, consumed, status, handled, err := h.hostValue(name, call); handled {
 		return value, consumed, status, err
 	}
@@ -1880,153 +1492,11 @@ func (h *GameHost) value(call *ScriptCall) (Record, int, uint16, error) {
 	if value, consumed, status, handled, err := h.worldValue(name, call); handled {
 		return value, consumed, status, err
 	}
-	if h.Env.Fallback != nil {
-		return h.Env.Fallback.Value(call)
-	}
 	return Record{}, 0, 0, h.gap(call)
-}
-
-// ActorEvent is a completed job the caller must deliver to the actor.
-type ActorEvent struct {
-	Actor   string
-	Message string
-}
-
-// actorFrameWrap bounds the free-running frame counter; the pose lookup takes
-// it modulo the pose's sequence length, and 27720 is divisible by every
-// plausible length.
-const actorFrameWrap = 27720
-
-// Pass advances every actor job once, as the native walk pass FUN_00410290
-// does, and returns the endwalk/endturn events to deliver. moved reports
-// whether any actor in the open set changed position or heading.
-func (h *GameHost) Pass() (events []ActorEvent, moved bool) {
-	current := h.currentSet()
-	for _, key := range h.Actors.Names() {
-		actor := h.Actors.actors[key]
-		job := actor.Job
-		inSet := strings.EqualFold(actor.Set, current)
-		if inSet && actor.Visible {
-			// FUN_0040DEC0 steps the pose's frame sequence on every draw;
-			// the pump draws once per pass. Poses other than "stand" are the
-			// ones whose sequences animate, so only they force a redraw.
-			actor.Frame = (actor.Frame + 1) % actorFrameWrap
-			if !strings.EqualFold(actor.Pose, "stand") {
-				moved = true
-			}
-		}
-		if job == nil || job.Paused {
-			continue
-		}
-		switch job.Mode {
-		case ActorJobTurn:
-			if !inSet {
-				actor.Heading = job.Heading
-			} else {
-				actor.Heading = NativeTurnStep(actor.Heading, job.Heading, actor.TurnRate)
-				moved = true
-			}
-			if actor.Heading == job.Heading {
-				actor.Job = nil
-				events = append(events, ActorEvent{Actor: actor.Name, Message: "endturn()"})
-			}
-		case ActorJobNoData:
-			if !inSet {
-				continue
-			}
-			if h.Env.ResolveStar != nil {
-				if position, ok := h.Env.ResolveStar(actor.Set, job.Target); ok {
-					actor.Position = position
-				}
-			}
-			actor.Star, actor.Job = job.Target, nil
-			moved = true
-			events = append(events, ActorEvent{Actor: actor.Name, Message: "endwalk()"})
-		case ActorJobWalk:
-			if !job.TurnDone {
-				// FUN_00410290 first turns toward the route bearing and
-				// raises endturn() when it arrives, before any step is taken;
-				// the script's endturn() is what switches to the walk pose.
-				if inSet {
-					actor.Heading = NativeTurnStep(actor.Heading, job.Heading, actor.TurnRate)
-					moved = true
-				} else {
-					actor.Heading = job.Heading
-				}
-				if actor.Heading == job.Heading {
-					job.TurnDone = true
-					events = append(events, ActorEvent{Actor: actor.Name, Message: "endturn()"})
-				}
-				continue
-			}
-			var position [3]int16
-			var heading int16
-			var walking bool
-			if job.Path != nil {
-				position, heading, walking = job.Path.Pass(h.Env.Heading)
-			} else {
-				position, heading, walking = job.Walk.Pass(actor.Position, actor.Heading, actor.TurnRate)
-			}
-			if inSet && (position != actor.Position || heading != actor.Heading) {
-				moved = true
-			}
-			actor.Position, actor.Heading = position, heading
-			if !walking {
-				actor.Star, actor.Job = job.Target, nil
-				events = append(events, ActorEvent{Actor: actor.Name, Message: "endwalk()"})
-			}
-		}
-	}
-	return events, moved
-}
-
-// LoopEvent is FUN_0040FB00's dispatch for a fired actor loop: it builds
-// `"<owner>", <callback>()` and hands it to the actor sendto path.
-func LoopEvent(loop ScriptLoop) (ActorEvent, bool) {
-	if loop.Kind != LoopKindActor {
-		return ActorEvent{}, false
-	}
-	return ActorEvent{Actor: loop.Owner, Message: loop.Callback + "()"}, true
-}
-
-// Deliver raises one event as the native code does, by compiling
-// `sendtoactor("<actor>", <message>)` from a System frame.
-func (h *GameHost) Deliver(in *Interpreter, event ActorEvent) (uint16, error) {
-	return in.RunSource(nil, fmt.Sprintf("sendtoactor(%q,%s)", event.Actor, event.Message))
-}
-
-// OpenSet is FUN_0040D9A0, run when a set opens (FUN_00419520): every placed
-// actor whose set is the newly current one is moved to its star's location.
-func (h *GameHost) OpenSet() {
-	// FUN_004195F0 sets DAT_00459A26 to 1 as the set opens, and its last call
-	// (line 57 of the export, on every path) is FUN_0042C9A0, which clears the
-	// pending table.
-	h.setVisible = true
-	h.pending.reset()
-	current := h.currentSet()
-	for _, key := range h.Actors.Names() {
-		actor := h.Actors.actors[key]
-		if actor.Placed && strings.EqualFold(actor.Set, current) {
-			h.placeAtStar(actor)
-		}
-	}
 }
 
 // Run compiles and runs a source statement as the System frame does, for
 // engine-raised calls such as sendtocast("gang", initactors()).
 func (h *GameHost) Run(in *Interpreter, source string) (uint16, error) {
 	return in.RunSource(nil, source)
-}
-
-// AbortPuppet closes a conversation a script left open, as happens when a
-// script stops on an error between openpuppetfile and closepuppetfile.
-func (h *GameHost) AbortPuppet() error {
-	if h.puppet == nil {
-		return nil
-	}
-	h.puppet = nil
-	if h.Env.Presenter != nil {
-		return h.Env.Presenter.ClosePuppet()
-	}
-	return nil
 }

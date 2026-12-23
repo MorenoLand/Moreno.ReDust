@@ -40,6 +40,8 @@ type NativeCamera struct {
 	Height   int16
 	Heading  int16
 	Position [3]int16
+	// Point is where the player stands: the position before the camera is pulled back.
+	Point [3]int16
 }
 
 // Place is FUN_00405EA0: the camera takes the cell and direction at once. A negative value
@@ -146,7 +148,7 @@ func (c *NativeCamera) Step() {
 		}
 	}
 	heading &= 0xff
-	c.Heading = heading
+	c.Heading, c.Point = heading, [3]int16{x, y}
 	sin, cos := NativeQ14Trig(heading)
 	pullbackX := int16(q14Shift(cos * int32(c.Pullback)))
 	pullbackY := int16(q14Shift(sin * int32(c.Pullback)))
@@ -155,64 +157,5 @@ func (c *NativeCamera) Step() {
 	if c.Progress > 4 {
 		c.Cell, c.Dir = c.Dest, c.DestDir
 		c.Progress = -1
-	}
-}
-
-// NativeAngle is FUN_00411420: the bearing of the vector (x, y) on the 256-unit circle. Its
-// first parameter is the y component and its second the x, so NativeAngle(y, x) is atan2 with
-// bearing 0 along +x and 64 along +y. The reference returns it as a signed byte; the caller
-// keeps the low eight bits, so the result here is the same number, sign-extended. The
-// quadrant branches and the 512-entry table lookup (DAT_0045D160, nativeActorAtan) are
-// transcribed from the decompile.
-func NativeAngle(y, x int16) int16 {
-	table := func(num, den int16) int16 { return int16(nativeActorAtan[(int32(num)<<9)/int32(den)]) }
-	switch {
-	case y == 0:
-		if x >= 0 {
-			return 0
-		}
-		return -128
-	case x == 0:
-		if y > 0 {
-			return 64
-		}
-		return -64
-	case y < 0:
-		ay := -y
-		if x >= 0 {
-			if x == ay {
-				return -32
-			}
-			if x < ay {
-				return table(x, ay) - 64
-			}
-			return -table(ay, x)
-		}
-		ax := -x
-		if ax == ay {
-			return -96
-		}
-		if ax < ay {
-			return -64 - table(ax, ay)
-		}
-		return table(ay, ax) - 128
-	default:
-		if x < 0 {
-			ax := -x
-			if ax == y {
-				return 96
-			}
-			if ax < y {
-				return table(ax, y) + 64
-			}
-			return -128 - table(y, ax)
-		}
-		if x == y {
-			return 32
-		}
-		if x < y {
-			return 64 - table(x, y)
-		}
-		return table(y, x)
 	}
 }

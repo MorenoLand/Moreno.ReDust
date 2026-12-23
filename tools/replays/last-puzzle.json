@@ -1,0 +1,390 @@
+{
+ "start": "global day,clock,phase,handitem\nday=4\nclock=3\nphase=5\nsendtostage(initall(\"town\",\"nite.set\"))\npropowner(\"tbird\",\"stranger\")\nhanditem=\"tbird\"\nphase=5\nopentrackfile(\"mine.snd\")\nsendtostage(gotospecial(\"tbird.set\",\"scene b2\",\"north\"))",
+ "actions": [
+  {
+   "type": "wait",
+   "milliseconds": 1000
+  },
+  {
+   "type": "click",
+   "x": 260,
+   "y": 150
+  },
+  {
+   "type": "wait",
+   "milliseconds": 6000
+  },
+  {
+   "type": "mouse_move",
+   "x": 316,
+   "y": 320
+  },
+  {
+   "type": "mouse_down",
+   "x": 316,
+   "y": 320
+  },
+  {
+   "type": "wait",
+   "milliseconds": 300
+  },
+  {
+   "type": "mouse_move",
+   "x": 290,
+   "y": 280
+  },
+  {
+   "type": "wait",
+   "milliseconds": 200
+  },
+  {
+   "type": "mouse_move",
+   "x": 255,
+   "y": 215
+  },
+  {
+   "type": "wait",
+   "milliseconds": 300
+  },
+  {
+   "type": "mouse_up",
+   "x": 255,
+   "y": 215
+  },
+  {
+   "type": "wait",
+   "milliseconds": 8000
+  },
+  {
+   "type": "mouse_move",
+   "x": 115,
+   "y": 120
+  },
+  {
+   "type": "mouse_down",
+   "x": 115,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 80
+  },
+  {
+   "type": "mouse_up",
+   "x": 115,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "mouse_move",
+   "x": 115,
+   "y": 120
+  },
+  {
+   "type": "mouse_down",
+   "x": 115,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 80
+  },
+  {
+   "type": "mouse_up",
+   "x": 115,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "mouse_move",
+   "x": 186,
+   "y": 120
+  },
+  {
+   "type": "mouse_down",
+   "x": 186,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 80
+  },
+  {
+   "type": "mouse_up",
+   "x": 186,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "mouse_move",
+   "x": 186,
+   "y": 120
+  },
+  {
+   "type": "mouse_down",
+   "x": 186,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 80
+  },
+  {
+   "type": "mouse_up",
+   "x": 186,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "mouse_move",
+   "x": 326,
+   "y": 120
+  },
+  {
+   "type": "mouse_down",
+   "x": 326,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 80
+  },
+  {
+   "type": "mouse_up",
+   "x": 326,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "mouse_move",
+   "x": 326,
+   "y": 120
+  },
+  {
+   "type": "mouse_down",
+   "x": 326,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 80
+  },
+  {
+   "type": "mouse_up",
+   "x": 326,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "mouse_move",
+   "x": 326,
+   "y": 120
+  },
+  {
+   "type": "mouse_down",
+   "x": 326,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 80
+  },
+  {
+   "type": "mouse_up",
+   "x": 326,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "mouse_move",
+   "x": 326,
+   "y": 120
+  },
+  {
+   "type": "mouse_down",
+   "x": 326,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 80
+  },
+  {
+   "type": "mouse_up",
+   "x": 326,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "mouse_move",
+   "x": 326,
+   "y": 120
+  },
+  {
+   "type": "mouse_down",
+   "x": 326,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 80
+  },
+  {
+   "type": "mouse_up",
+   "x": 326,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "mouse_move",
+   "x": 395,
+   "y": 120
+  },
+  {
+   "type": "mouse_down",
+   "x": 395,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 80
+  },
+  {
+   "type": "mouse_up",
+   "x": 395,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "mouse_move",
+   "x": 395,
+   "y": 120
+  },
+  {
+   "type": "mouse_down",
+   "x": 395,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 80
+  },
+  {
+   "type": "mouse_up",
+   "x": 395,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "mouse_move",
+   "x": 395,
+   "y": 120
+  },
+  {
+   "type": "mouse_down",
+   "x": 395,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 80
+  },
+  {
+   "type": "mouse_up",
+   "x": 395,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "mouse_move",
+   "x": 395,
+   "y": 120
+  },
+  {
+   "type": "mouse_down",
+   "x": 395,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 80
+  },
+  {
+   "type": "mouse_up",
+   "x": 395,
+   "y": 120
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "click",
+   "x": 93,
+   "y": 322
+  },
+  {
+   "type": "wait_until",
+   "milliseconds": 500000,
+   "expect": {
+    "scriptGlobals": {
+     "day": 5,
+     "clock": 1
+    }
+   }
+  },
+  {
+   "type": "wait_until",
+   "milliseconds": 300000,
+   "expect": {
+    "running": false
+   }
+  },
+  {
+   "type": "wait",
+   "milliseconds": 5000
+  },
+  {
+   "type": "assert",
+   "expect": {
+    "failures": 0
+   }
+  }
+ ]
+}

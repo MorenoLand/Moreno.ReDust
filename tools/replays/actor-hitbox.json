@@ -1,0 +1,16 @@
+{
+ "start": "global depth,side,own\nsendtostage(initall(\"town\",\"town.set\"))\nactorhitbox(\"kidgang1\",30,20)\ndepth=actorhitbox(\"kidgang1\",1)\nside=actorhitbox(\"kidgang1\",2)\nactorhitbox(\"player\",100,50)\nown=actorhitbox(\"player\",1)",
+ "actions": [
+  {
+   "type": "assert",
+   "expect": {
+    "scriptGlobals": {
+     "depth": 30,
+     "side": 20,
+     "own": 100
+    },
+    "failures": 0
+   }
+  }
+ ]
+}

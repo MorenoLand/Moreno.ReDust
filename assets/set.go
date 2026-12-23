@@ -26,6 +26,8 @@ type SetView struct {
 	ReferenceIndex uint16
 	Name           []byte
 	Resource       uint32
+	// Scripted is non-zero when the scene has its own script in Resource.
+	Scripted uint16
 }
 
 // IsCell reports whether the view is a walkable cell of the set's graph.
@@ -73,6 +75,7 @@ func (s *Set) CellViews() []SetView {
 }
 
 type Set struct {
+	closeUp bool
 	cache              *ResourceCache
 	views              []SetView
 	walkable           map[[2]int]bool
@@ -212,14 +215,14 @@ func (w Workspace) OpenSet(name string) (*Set, error) {
 		if resource >= header.CountB {
 			return nil, fmt.Errorf("SET view %d references resource %d outside %d entries", index, resource, header.CountB)
 		}
-		views[index] = SetView{SceneID: binary.LittleEndian.Uint16(row[0:2]), DirectionID: binary.LittleEndian.Uint16(row[2:4]), Flags: binary.LittleEndian.Uint16(row[8:10]), ReferenceIndex: binary.LittleEndian.Uint16(row[10:12]), Name: viewName, Resource: resource}
+		views[index] = SetView{Scripted: binary.LittleEndian.Uint16(row[4:6]), SceneID: binary.LittleEndian.Uint16(row[0:2]), DirectionID: binary.LittleEndian.Uint16(row[2:4]), Flags: binary.LittleEndian.Uint16(row[8:10]), ReferenceIndex: binary.LittleEndian.Uint16(row[10:12]), Name: viewName, Resource: resource}
 	}
 	var sceneScripts []uint32
 	for offset := 0x1b8c; offset+4 <= 0x1c0c && offset+4 <= len(metadata); offset += 4 {
 		sceneScripts = append(sceneScripts, binary.LittleEndian.Uint32(metadata[offset:offset+4]))
 	}
 	failed = false
-	return &Set{cache: cache, views: views, backgroundResource: backgroundResource, backgroundCount: backgroundCount, backgroundTable: backgroundTable, palette: append([]byte(nil), metadata[setPaletteOffset:setPaletteOffset+setPaletteSize]...), secondaryResource: secondaryResource, setWidth: int16(binary.LittleEndian.Uint16(metadata[0x26:0x28])), setHeight: int16(binary.LittleEndian.Uint16(metadata[0x28:0x2a])), resourceCount: header.CountB, cameraPullback: int(binary.LittleEndian.Uint16(metadata[0x18:0x1a])), cameraHeight: int(binary.LittleEndian.Uint16(metadata[0x1a:0x1c])), pointerTop: int16(binary.LittleEndian.Uint16(metadata[0x16:0x18])), pointerLeft: int16(binary.LittleEndian.Uint16(metadata[0x14:0x16])), pointerWidth: int16(binary.LittleEndian.Uint16(metadata[0x2a:0x2c])), pointerHeight: int16(binary.LittleEndian.Uint16(metadata[0x2c:0x2e])), file: name, name: pascalAt(metadata, setNameOffset), scriptResource: binary.LittleEndian.Uint32(metadata[0x1b78:0x1b7c]), sceneScripts: sceneScripts}, nil
+	return &Set{closeUp: binary.LittleEndian.Uint16(metadata[0x3a:0x3c]) != 0, cache: cache, views: views, backgroundResource: backgroundResource, backgroundCount: backgroundCount, backgroundTable: backgroundTable, palette: append([]byte(nil), metadata[setPaletteOffset:setPaletteOffset+setPaletteSize]...), secondaryResource: secondaryResource, setWidth: int16(binary.LittleEndian.Uint16(metadata[0x26:0x28])), setHeight: int16(binary.LittleEndian.Uint16(metadata[0x28:0x2a])), resourceCount: header.CountB, cameraPullback: int(binary.LittleEndian.Uint16(metadata[0x18:0x1a])), cameraHeight: int(binary.LittleEndian.Uint16(metadata[0x1a:0x1c])), pointerTop: int16(binary.LittleEndian.Uint16(metadata[0x16:0x18])), pointerLeft: int16(binary.LittleEndian.Uint16(metadata[0x14:0x16])), pointerWidth: int16(binary.LittleEndian.Uint16(metadata[0x2a:0x2c])), pointerHeight: int16(binary.LittleEndian.Uint16(metadata[0x2c:0x2e])), file: name, name: pascalAt(metadata, setNameOffset), scriptResource: binary.LittleEndian.Uint32(metadata[0x1b78:0x1b7c]), sceneScripts: sceneScripts}, nil
 }
 
 func readSetResource(cache *ResourceCache, index uint32) ([]byte, error) {
@@ -428,3 +431,6 @@ func (s *Set) Walkable(x, y int) bool {
 	}
 	return s.walkable[[2]int{x, y}]
 }
+
+// CloseUp reports whether each background row ends with a finer picture of its first view.
+func (s *Set) CloseUp() bool { return s != nil && s.closeUp }

@@ -1,10 +1,34 @@
 {
-  "actions": [
-    {"type": "wait", "milliseconds": 500},
-    {"type": "assert", "expect": {"set": "court"}},
-    {"type": "click", "x": 260, "y": 230},
-    {"type": "wait", "milliseconds": 20000},
-    {"type": "assert", "expect": {"set": "hub"}},
-    {"type": "snapshot", "path": "bin/fountain-hub.png"}
-  ]
+ "start": "global day,clock,phase\nday=4\nclock=3\nphase=2\nsendtostage(initall(\"town\",\"nite.set\"))\npropowner(\"tstone\",\"box\")\nsendtostage(gotospecial(\"court.set\",\"scene c5\",\"north\"))",
+ "actions": [
+  {
+   "type": "wait",
+   "milliseconds": 500
+  },
+  {
+   "type": "assert",
+   "expect": {
+    "set": "court"
+   }
+  },
+  {
+   "type": "click",
+   "x": 260,
+   "y": 230
+  },
+  {
+   "type": "wait",
+   "milliseconds": 20000
+  },
+  {
+   "type": "assert",
+   "expect": {
+    "set": "hub"
+   }
+  },
+  {
+   "type": "snapshot",
+   "path": "bin/fountain-hub.png"
+  }
+ ]
 }

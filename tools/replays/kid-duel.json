@@ -1,0 +1,103 @@
+{
+ "start": "global day,clock,phase,cutdowns\ncutdowns=0\nday=4\nclock=2\nphase=3\nsendtostage(initall(\"town\",\"town.set\"))\npropowner(\"matchbox\",\"stranger\")\ncurrentscene(\"scene g4\")\ncurrentdir(\"south\")",
+ "actions": [
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "choose",
+   "text": "son of a librarian",
+   "milliseconds": 180000
+  },
+  {
+   "type": "choose",
+   "text": "the name for you was",
+   "milliseconds": 180000
+  },
+  {
+   "type": "choose",
+   "text": "silk long johns",
+   "milliseconds": 180000
+  },
+  {
+   "type": "choose",
+   "text": "hung like a prairie dog",
+   "milliseconds": 180000
+  },
+  {
+   "type": "choose",
+   "text": "have a light",
+   "milliseconds": 180000
+  },
+  {
+   "type": "wait_until",
+   "milliseconds": 180000,
+   "expect": {
+    "movie": "kiddie.mov"
+   }
+  },
+  {
+   "type": "wait_until",
+   "milliseconds": 20000,
+   "expect": {
+    "movieFrame": 12
+   }
+  },
+  {
+   "type": "click",
+   "x": 170,
+   "y": 197
+  },
+  {
+   "type": "wait_until",
+   "milliseconds": 20000,
+   "expect": {
+    "movieFrame": 24
+   }
+  },
+  {
+   "type": "click",
+   "x": 81,
+   "y": 223
+  },
+  {
+   "type": "wait_until",
+   "milliseconds": 20000,
+   "expect": {
+    "movieFrame": 41
+   }
+  },
+  {
+   "type": "click",
+   "x": 363,
+   "y": 56
+  },
+  {
+   "type": "wait",
+   "milliseconds": 900
+  },
+  {
+   "type": "wait_until",
+   "milliseconds": 60000,
+   "expect": {
+    "scriptGlobals": {
+     "clock": 3
+    }
+   }
+  },
+  {
+   "type": "assert",
+   "expect": {
+    "scriptGlobals": {
+     "day": 4,
+     "clock": 3
+    }
+   }
+  },
+  {
+   "type": "snapshot",
+   "path": "bin/kid-duel.png"
+  }
+ ]
+}

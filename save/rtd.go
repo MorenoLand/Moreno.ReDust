@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -66,9 +65,8 @@ import (
 //
 // Everything else lives in resource 99, which is ReDust's own: the magic
 // "REDUSTSV", a version dword, a length dword and the JSON of GameProgress. The
-// JSON leaves out the three fields the native blocks carry (the context pages,
-// the puppet parameters and the keyaborts flag), so each is stored once, at its
-// native offset.
+// JSON leaves out what the native blocks carry (the context pages, the puppet
+// parameters, the keyaborts flag and the palette), so each is stored once.
 
 const (
 	// RTDStateResource is the ReDust-private resource that holds the game
@@ -91,17 +89,6 @@ var (
 	ErrDifferentVersion = errors.New("This saved game is from a different version of this title.")
 )
 
-// RTDContext is what the serializer takes besides the game state.
-type RTDContext struct {
-	// GameName is the savegame() argument, written at resource 0 +0x000.
-	GameName string
-	// PaletteRaw is the 0x800-byte active palette (DAT_004590FC + 8); nil
-	// writes an all-zero table.
-	PaletteRaw []byte
-	// OpenFiles names the APPL files that were open, one manager record each.
-	OpenFiles []string
-}
-
 func putPascal(dst []byte, text string) {
 	if len(text) > len(dst)-1 {
 		text = text[:len(dst)-1]
@@ -117,26 +104,17 @@ func readPascal(src []byte) string {
 	return string(src[1 : 1+int(src[0])])
 }
 
-// EncodeRTD serializes progress into the ReDust .rtd container.
-func EncodeRTD(progress GameProgress, ctx RTDContext) ([]byte, error) {
-	if err := ValidateGameProgress(progress); err != nil {
-		return nil, err
+// EncodeRTD serializes progress into the ReDust .rtd container under the game's name.
+func EncodeRTD(progress GameProgress, gameName string, openFiles []string) ([]byte, error) {
+	if strings.TrimSpace(gameName) == "" || len(gameName) > 255 {
+		return nil, fmt.Errorf("saved game name %q is invalid", gameName)
 	}
-	if strings.TrimSpace(ctx.GameName) == "" || len(ctx.GameName) > 255 {
-		return nil, fmt.Errorf("saved game name %q is invalid", ctx.GameName)
+	if len(progress.Palette) != resource0EntrySize {
+		return nil, fmt.Errorf("saved game palette has %d bytes, want %d", len(progress.Palette), resource0EntrySize)
 	}
-	if ctx.PaletteRaw != nil && len(ctx.PaletteRaw) != resource0EntrySize {
-		return nil, fmt.Errorf("saved game palette has %d bytes, want %d", len(ctx.PaletteRaw), resource0EntrySize)
-	}
-	prefix := make([]byte, rtdPrefixSize+len(ctx.OpenFiles)*NativeSaveManagerRecordSize)
-	putPascal(prefix[0:0x100], ctx.GameName)
-	// The interpreter's pages, page 0 through 8 at +0x100 (FUN_00422DE0 calls
-	// FUN_00417820 for each). A progress with no pages writes the boot state.
-	texts := progress.ScriptContextPages
-	if len(texts) == 0 {
-		texts = scripts.BootContextPageTexts()
-	}
-	pages, err := scripts.ContextPagesFromTexts(texts)
+	prefix := make([]byte, rtdPrefixSize+len(openFiles)*NativeSaveManagerRecordSize)
+	putPascal(prefix[0:0x100], gameName)
+	pages, err := scripts.ContextPagesFromTexts(progress.ContextPages)
 	if err != nil {
 		return nil, err
 	}
@@ -145,37 +123,27 @@ func EncodeRTD(progress GameProgress, ctx RTDContext) ([]byte, error) {
 		return nil, err
 	}
 	copy(prefix[resource0ContextOffset:], pageBytes)
-	if ctx.PaletteRaw != nil {
-		copy(prefix[resource0EntryOffset:], ctx.PaletteRaw)
-	}
-	binary.LittleEndian.PutUint32(prefix[resource0ManagerCountOffset:], uint32(len(ctx.OpenFiles)))
-	for index, name := range ctx.OpenFiles {
-		record := prefix[rtdPrefixSize+index*NativeSaveManagerRecordSize:]
-		putPascal(record[4:4+0x100], name)
+	copy(prefix[resource0EntryOffset:], progress.Palette)
+	binary.LittleEndian.PutUint32(prefix[resource0ManagerCountOffset:], uint32(len(openFiles)))
+	for index, name := range openFiles {
+		putPascal(prefix[rtdPrefixSize+index*NativeSaveManagerRecordSize+4:][:0x100], name)
 	}
 	globals := make([]byte, rtdGlobalsSize)
-	if progress.PuppetParams != nil {
-		for slot, value := range progress.PuppetParams {
-			binary.LittleEndian.PutUint16(globals[rtdPuppetParamAddr-rtdGlobalsBase+slot*2:], uint16(value))
-		}
+	for slot, value := range progress.PuppetParams {
+		binary.LittleEndian.PutUint16(globals[rtdPuppetParamAddr-rtdGlobalsBase+slot*2:], uint16(value))
 	}
-	if progress.KeyAborts != nil {
-		binary.LittleEndian.PutUint16(globals[rtdKeyAbortsAddr-rtdGlobalsBase:], uint16(*progress.KeyAborts))
-	}
-	// The three fields the native blocks carry are stored only there.
-	state := progress
-	state.ScriptContextPages, state.PuppetParams, state.KeyAborts = nil, nil, nil
-	stateData, err := json.Marshal(state)
+	binary.LittleEndian.PutUint16(globals[rtdKeyAbortsAddr-rtdGlobalsBase:], uint16(progress.KeyAborts))
+	progress.Version = progressVersion
+	state, err := json.Marshal(progress)
 	if err != nil {
 		return nil, fmt.Errorf("encode saved game state: %w", err)
 	}
-	payload := make([]byte, 16, 16+len(stateData))
+	payload := make([]byte, 16, 16+len(state))
 	copy(payload, rtdStateMagic)
 	binary.LittleEndian.PutUint32(payload[8:], rtdStateVersion)
-	binary.LittleEndian.PutUint32(payload[12:], uint32(len(stateData)))
-	payload = append(payload, stateData...)
+	binary.LittleEndian.PutUint32(payload[12:], uint32(len(state)))
 	var out bytes.Buffer
-	entries := map[uint32][]byte{0: prefix, 1: globals, RTDStateResource: payload}
+	entries := map[uint32][]byte{0: prefix, 1: globals, RTDStateResource: append(payload, state...)}
 	if err := assets.WriteContainerTagged(&out, entries, [2]uint32{NativeSaveTagPrimary, NativeSaveTagSecondary}); err != nil {
 		return nil, err
 	}
@@ -222,13 +190,11 @@ func DecodeRTD(data []byte, gameName string) (GameProgress, error) {
 	if err != nil {
 		return GameProgress{}, fmt.Errorf("%w (%v)", ErrNotSavedGame, err)
 	}
-	progress, err := DecodeGameProgress(payload[16:])
+	progress, err := decodeProgress(payload[16:])
 	if err != nil {
 		return GameProgress{}, fmt.Errorf("%w (%v)", ErrNotSavedGame, err)
 	}
-	progress.ScriptContextPages = blocks.ContextPages
-	progress.PuppetParams = &blocks.PuppetParams
-	progress.KeyAborts = &blocks.KeyAborts
+	progress.ContextPages, progress.PuppetParams, progress.KeyAborts, progress.Palette = blocks.ContextPages, blocks.PuppetParams, blocks.KeyAborts, blocks.Palette
 	return progress, nil
 }
 
@@ -290,76 +256,35 @@ func readRTDBlocks(prefix, globals []byte) (RTDBlocks, error) {
 	return blocks, nil
 }
 
-// ReadRTDBlocks reads resources 0 and 1 of a .rtd container at their native offsets,
-// without reading resource 99.
-func ReadRTDBlocks(data []byte) (RTDBlocks, error) {
-	container, err := assets.NewContainer(bytes.NewReader(data), int64(len(data)))
-	if err != nil {
-		return RTDBlocks{}, fmt.Errorf("%w (%v)", ErrNotSavedGame, err)
+// CleanName strips an extension the player typed; a name no file can have gives "".
+func CleanName(text string) string {
+	text = strings.TrimSpace(text)
+	if extension := filepath.Ext(text); strings.EqualFold(extension, "."+NativeFileTypeRTD) {
+		text = strings.TrimSpace(strings.TrimSuffix(text, extension))
 	}
-	prefix, err := container.ReadEntry(0)
-	if err != nil || len(prefix) < rtdPrefixSize {
-		return RTDBlocks{}, fmt.Errorf("%w (resource 0 is missing or short)", ErrNotSavedGame)
+	if text == "" || text == "." || text == ".." || strings.ContainsAny(text, "<>:\"/\\|?*") {
+		return ""
 	}
-	globals, err := container.ReadEntry(1)
-	if err != nil {
-		return RTDBlocks{}, fmt.Errorf("%w (resource 1 is missing)", ErrNotSavedGame)
-	}
-	return readRTDBlocks(prefix, globals)
+	return text
 }
 
-// RTDPath is the path of the saved game name inside dir, with the native
-// ".rtd" extension.
-func RTDPath(dir, name string) (string, error) {
-	name = strings.TrimSpace(name)
-	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "<>:\"/\\|?*") {
-		return "", fmt.Errorf("saved game file name %q is invalid", name)
-	}
-	return filepath.Join(dir, name+"."+NativeFileTypeRTD), nil
-}
+// Path is where the saved game called name is kept in dir.
+func Path(dir, name string) string { return filepath.Join(dir, name+"."+NativeFileTypeRTD) }
 
-// SaveRTD writes the saved game atomically.
-func SaveRTD(path string, progress GameProgress, ctx RTDContext) error {
-	data, err := EncodeRTD(progress, ctx)
+// Write stores a saved game.
+func Write(path, gameName string, progress GameProgress, openFiles []string) error {
+	data, err := EncodeRTD(progress, gameName, openFiles)
 	if err != nil {
 		return err
 	}
-	directory := filepath.Dir(path)
-	if err := os.MkdirAll(directory, 0o755); err != nil {
-		return fmt.Errorf("create saves directory: %w", err)
-	}
-	temporary, err := os.CreateTemp(directory, ".redust-save-*.tmp")
-	if err != nil {
-		return fmt.Errorf("create temporary save: %w", err)
-	}
-	temporaryPath := temporary.Name()
-	_, err = temporary.Write(data)
-	if err == nil {
-		err = temporary.Sync()
-	}
-	if closeErr := temporary.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		_ = os.Remove(temporaryPath)
-		return fmt.Errorf("write saved game: %w", err)
-	}
-	if err := os.Rename(temporaryPath, path); err != nil {
-		_ = os.Remove(temporaryPath)
-		return fmt.Errorf("replace saved game: %w", err)
-	}
-	return nil
+	return writeFile(path, data)
 }
 
-// LoadGameFile reads a saved game by extension: ".rtd" through DecodeRTD with
-// gameName, anything else as the older ReDust JSON save.
-func LoadGameFile(path, gameName string) (GameProgress, error) {
-	if strings.EqualFold(filepath.Ext(path), "."+NativeFileTypeRTD) {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return GameProgress{}, fmt.Errorf("read saved game: %w", err)
-		}
-		return DecodeRTD(data, gameName)
+// Read loads a saved game; an empty gameName skips the title check.
+func Read(path, gameName string) (GameProgress, error) {
+	data, err := readFile(path)
+	if err != nil {
+		return GameProgress{}, fmt.Errorf("read saved game: %w", err)
 	}
-	return LoadGameProgress(path)
+	return DecodeRTD(data, gameName)
 }

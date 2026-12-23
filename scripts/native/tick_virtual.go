@@ -4,6 +4,9 @@ package native
 // a replay's timing no longer depends on how busy the machine is. Normal play
 // keeps the wall clock.
 
+// nativeTickBaseMask keeps the starting tick varied but at least ten days below the frame unit overflow.
+const nativeTickBaseMask = 1<<29 - 1
+
 // virtualFrameMicros is one 60 Hz frame in microseconds.
 const virtualFrameMicros = 16667
 

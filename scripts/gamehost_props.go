@@ -156,6 +156,13 @@ func (t *ScriptProps) RemoveFromTable(name string) {
 	t.table, t.stamps = t.table[:last], t.stamps[:last]
 }
 
+// Delete removes a closed prop: its row, its record and its ball.
+func (t *ScriptProps) Delete(name string) {
+	t.StopBall(name)
+	t.RemoveFromTable(name)
+	delete(t.props, strings.ToLower(name))
+}
+
 // rowIndex is the first table row named name (case folded), or -1.
 func (t *ScriptProps) rowIndex(name string) int {
 	for index, entry := range t.table {
@@ -231,6 +238,8 @@ type PropBallJob struct {
 	X, Y, Z  int16
 	CellX    int16
 	CellY    int16
+	// Pause is the pauseball count; the ball rests while it is above zero.
+	Pause int16 `json:",omitempty"`
 }
 
 func NewScriptProps() *ScriptProps { return &ScriptProps{props: map[string]*PropRecord{}} }
@@ -288,6 +297,9 @@ func (h *GameHost) propArgs(call *ScriptCall, count int) (*PropRecord, []ScriptV
 	}
 	if h.Props == nil {
 		return nil, nil, 0, 0, fmt.Errorf("props are unavailable")
+	}
+	if !h.Props.Known(args[0].Text) {
+		return nil, nil, 0, StatusNameNotFound, nil
 	}
 	return h.Props.Get(args[0].Text), args, consumed, 0, nil
 }
@@ -461,9 +473,6 @@ func (h *GameHost) propCommand(name string, call *ScriptCall) (consumed int, sta
 		return consumed, 0, true, nil
 	case "makeball":
 		consumed, status, err := h.makeBall(call)
-		return consumed, status, true, err
-	case "sendtoprop":
-		consumed, status, err := h.sendToProp(call)
 		return consumed, status, true, err
 	case "stopball":
 		args, consumed, status, err := call.Args()
@@ -712,21 +721,6 @@ func (h *GameHost) propCommand(name string, call *ScriptCall) (consumed int, sta
 			h.Props.AddToTable(args[1].Text)
 		}
 		return consumed, 0, true, nil
-	case "voicesound", "singlesound", "dualsound", "multiplesound":
-		args, consumed, status, err := call.Args()
-		if err != nil || status != 0 {
-			return 0, status, true, err
-		}
-		if len(args) == 0 || args[0].Kind != 3 {
-			return 0, ScriptStatusWrongType, true, nil
-		}
-		if name == "voicesound" && h.Env.Voice != nil {
-			return consumed, 0, true, h.Env.Voice(args[0].Text)
-		}
-		if h.Env.Sound == nil {
-			return 0, 0, true, fmt.Errorf("%w: %s has no audio output", ErrHostOpcodeUnimplemented, name)
-		}
-		return consumed, 0, true, h.Env.Sound(args[0].Text)
 	}
 	return 0, 0, false, nil
 }
@@ -861,52 +855,4 @@ func (t *ScriptProps) StopBall(name string) {
 			return
 		}
 	}
-}
-func (h *GameHost) sendToProp(call *ScriptCall) (int, uint16, error) {
-	if call.Kind(call.Start+1) != opOpen {
-		return 0, ScriptStatusMalformed, nil
-	}
-	target, consumed, status, err := call.Eval(call.Start + 2)
-	if err != nil || status != 0 {
-		return 0, status, err
-	}
-	value, status, err := call.Interpreter.Value(target)
-	if err != nil || status != 0 {
-		return 0, status, err
-	}
-	if value.Kind != 3 {
-		return 0, ScriptStatusWrongType, nil
-	}
-	if status := nativeName(value.Text); status != 0 {
-		return 0, status, nil
-	}
-	message := call.Start + 2 + consumed
-	if call.Kind(message) != opComma {
-		return 0, ScriptStatusMissingComma, nil
-	}
-	message++
-	if h.Env.PropScript == nil || h.Env.Program == nil {
-		return 0, 0, fmt.Errorf("%w: sendtoprop has no prop script resolver", ErrHostOpcodeUnimplemented)
-	}
-	file, resource, shop, found := h.Env.PropScript(value.Text)
-	if !found {
-		return 0, 0x0a, nil
-	}
-	program, err := h.Env.Program(file, resource)
-	if err != nil {
-		return 0, 0, err
-	}
-	shared, me, status, err := h.shopScript(shop)
-	if err != nil || status != 0 {
-		return 0, status, err
-	}
-	chain := []ScriptFrame{{Program: program, Me: value.Text, Target: value.Text, Label: "Prop Script: "}, {Program: shared, Me: me, Target: value.Text, Label: "Shop Script: ", Last: true}}
-	used, status, err := call.Interpreter.Call(chain, call.Chain, call.FrameIndex, call.Locals, call.Program, message)
-	if err != nil || status != 0 {
-		return 0, status, err
-	}
-	if call.Kind(message+used) != opClose {
-		return 0, ScriptStatusMalformed, nil
-	}
-	return message + used + 1 - call.Start, 0, nil
 }

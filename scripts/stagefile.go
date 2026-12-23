@@ -265,8 +265,8 @@ const (
 	StageHeaderHeightDiag uint16 = 0x1133
 	// The diagnostic raised when the stage file cannot be loaded, and when its
 	// header cannot be fetched.
-	StageLoadFailedDiag    uint16 = 0x1130
-	StageHeaderFailedDiag  uint16 = 0x1131
+	StageLoadFailedDiag   uint16 = 0x1130
+	StageHeaderFailedDiag uint16 = 0x1131
 )
 
 // StagePlayfieldWidth and StagePlayfieldHeight are the fixed playfield
@@ -275,22 +275,6 @@ const (
 	StagePlayfieldWidth  = int(StageHeaderWidth)
 	StagePlayfieldHeight = int(StageHeaderHeight)
 )
-
-// CheckStageHeaderGeometry validates the two size words of a loaded stage
-// header, reproducing the two checks in FUN_00411900 including their distinct
-// diagnostic arguments. offset is the byte offset within the header, so a
-// caller passes the loaded header and the field it read.
-func CheckStageHeaderGeometry(widthWord, heightWord uint16) error {
-	if widthWord != StageHeaderWidth {
-		return fmt.Errorf("stage header width word %#x at +%#x, want %#x (FUN_0042C470(0, %#x))",
-			widthWord, StageHeaderWidthOffset, StageHeaderWidth, StageHeaderWidthDiag)
-	}
-	if heightWord != StageHeaderHeight {
-		return fmt.Errorf("stage header height word %#x at +%#x, want %#x (FUN_0042C470(0, %#x))",
-			heightWord, StageHeaderHeightOffset, StageHeaderHeight, StageHeaderHeightDiag)
-	}
-	return nil
-}
 
 // StageNameFromHeader extracts the stage's Pascal name from a loaded header at
 // the verified offset, reusing the FUN_0042E6C0 copy the reference performs.

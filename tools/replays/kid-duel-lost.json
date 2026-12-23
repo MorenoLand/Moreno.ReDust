@@ -1,0 +1,65 @@
+{
+ "start": "global day,clock,phase,cutdowns\ncutdowns=0\nday=4\nclock=2\nphase=3\nsendtostage(initall(\"town\",\"town.set\"))\npropowner(\"matchbox\",\"stranger\")\ncurrentscene(\"scene g4\")\ncurrentdir(\"south\")",
+ "actions": [
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "choose",
+   "text": "son of a librarian",
+   "milliseconds": 180000
+  },
+  {
+   "type": "choose",
+   "text": "the name for you was",
+   "milliseconds": 180000
+  },
+  {
+   "type": "choose",
+   "text": "silk long johns",
+   "milliseconds": 180000
+  },
+  {
+   "type": "choose",
+   "text": "hung like a prairie dog",
+   "milliseconds": 180000
+  },
+  {
+   "type": "choose",
+   "text": "have a light",
+   "milliseconds": 180000
+  },
+  {
+   "type": "wait_until",
+   "milliseconds": 180000,
+   "expect": {
+    "movie": "kiddie.mov"
+   }
+  },
+  {
+   "type": "wait_until",
+   "milliseconds": 120000,
+   "expect": {
+    "flat": "death"
+   }
+  },
+  {
+   "type": "wait_until",
+   "milliseconds": 120000,
+   "expect": {
+    "running": false
+   }
+  },
+  {
+   "type": "assert",
+   "expect": {
+    "failures": 0
+   }
+  },
+  {
+   "type": "snapshot",
+   "path": "bin/kid-duel-lost.png"
+  }
+ ]
+}

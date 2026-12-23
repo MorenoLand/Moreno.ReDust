@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 
-	ebitenaudio "github.com/hajimehoshi/ebiten/v2/audio"
 
 	"redust/assets"
 )
@@ -13,7 +12,6 @@ import (
 const nativeSoundTableOffset = 0xb2
 const nativeSoundRowSize = 0x18
 const nativeSoundHeaderSize = 0x28
-const nativeOneShotChannels = 2
 
 type nativeSoundEntry struct {
 	resource uint32
@@ -32,7 +30,6 @@ type SoundBank struct {
 	// firstTable holds the lower-case names in the first sound table, the
 	// count at metadata +0x18 (FUN_0040F210 searches only that table).
 	firstTable map[string]bool
-	players    []*Player
 }
 
 var nativeSoundDelta = [16]int8{0, 1, 2, 3, 4, 5, 6, 7, -8, -7, -6, -5, -4, -3, -2, -1}
@@ -210,95 +207,6 @@ func (b *SoundBank) SampleRate(name string) (int, error) {
 	return int(metadata.SampleRate), nil
 }
 
-func (b *SoundBank) Play(context *ebitenaudio.Context, name string, gain float64) error {
-	if context == nil {
-		return fmt.Errorf("audio context is nil")
-	}
-	if gain <= 0 {
-		return fmt.Errorf("sound gain %g is invalid", gain)
-	}
-	if b == nil || b.resources == nil {
-		return fmt.Errorf("sound bank is closed")
-	}
-	if err := b.reapPlayers(); err != nil {
-		return err
-	}
-	sound, err := b.Load(name)
-	if err != nil {
-		return err
-	}
-	for i, sample := range sound.Samples {
-		value := int(float64(int(sample)-128) * gain)
-		if value > 127 {
-			value = 127
-		} else if value < -128 {
-			value = -128
-		}
-		sound.Samples[i] = byte(value + 128)
-	}
-	player, err := NewPlayer(context, sound.Samples, sound.Format)
-	if err != nil {
-		return err
-	}
-	player.SetVolume(1)
-	player.Play()
-	b.players = append(b.players, player)
-	return nil
-}
-
-func (b *SoundBank) PlayAtVolume(context *ebitenaudio.Context, name string, volume uint8) (bool, error) {
-	if context == nil {
-		return false, fmt.Errorf("audio context is nil")
-	}
-	if b == nil || b.resources == nil {
-		return false, fmt.Errorf("sound bank is closed")
-	}
-	if err := b.reapPlayers(); err != nil {
-		return false, err
-	}
-	if len(b.players) >= nativeOneShotChannels {
-		return false, nil
-	}
-	sound, err := b.Load(name)
-	if err != nil {
-		return false, err
-	}
-	player, err := NewPlayer(context, sound.Samples, sound.Format)
-	if err != nil {
-		return false, err
-	}
-	player.SetVolume(float64(volume) / 255)
-	player.Play()
-	b.players = append(b.players, player)
-	return true, nil
-}
-
-func (b *SoundBank) reapPlayers() error {
-	active := b.players[:0]
-	for _, player := range b.players {
-		if player.IsPlaying() {
-			active = append(active, player)
-		} else if err := player.Close(); err != nil {
-			return err
-		}
-	}
-	b.players = active
-	return nil
-}
-
-func (b *SoundBank) ActivePlayers() int {
-	if b == nil {
-		return 0
-	}
-	active := 0
-	for _, player := range b.players {
-		if player.IsPlaying() {
-			active++
-		}
-	}
-	return active
-}
-
 func DecodeNativeSoundResource(resource []byte) (NativeSound, error) {
 	metadata, err := ParseNativeSoundMetadata(resource, []byte{0})
 	if err != nil {
@@ -452,17 +360,7 @@ func (b *SoundBank) Close() error {
 	if b == nil || b.resources == nil {
 		return nil
 	}
-	var closeErr error
-	for _, player := range b.players {
-		if err := player.Close(); closeErr == nil && err != nil {
-			closeErr = err
-		}
-	}
-	b.players = nil
 	err := b.resources.Close()
 	b.resources = nil
-	if closeErr != nil {
-		return closeErr
-	}
 	return err
 }

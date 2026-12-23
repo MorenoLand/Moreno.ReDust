@@ -1,0 +1,46 @@
+{
+ "start": "global day,clock,phase,x\nday=2\nclock=2\nphase=3\nsendtostage(initall(\"town\",\"town.set\"))\nphase=3\ncurrentscene(\"scene g12\")\ncurrentdir(\"north\")\nsendtostage(postmovie())",
+ "actions": [
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "choose",
+   "text": "make a great Sheriff",
+   "milliseconds": 180000
+  },
+  {
+   "type": "wait_until",
+   "milliseconds": 400000,
+   "expect": {
+    "scriptGlobals": {
+     "day": 2,
+     "clock": 3
+    }
+   }
+  },
+  {
+   "type": "wait_until",
+   "milliseconds": 300000,
+   "expect": {
+    "running": false
+   }
+  },
+  {
+   "type": "wait",
+   "milliseconds": 3000
+  },
+  {
+   "type": "assert",
+   "expect": {
+    "failures": 0,
+    "set": "jail"
+   }
+  }
+ ]
+}

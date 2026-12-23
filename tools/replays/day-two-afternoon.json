@@ -1,0 +1,752 @@
+{
+ "start": "global day,clock,phase\nday=2\nclock=1\nphase=0\nsendtostage(initall(\"town\",\"town.set\"))\nsendtostage(postmovie())\npropowner(\"gun\",\"stranger\")\npropowner(\"boots\",\"stranger\")",
+ "actions": [
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowRight"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowLeft"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowLeft"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowRight"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowLeft"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowLeft"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowRight"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowLeft"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowLeft"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowRight"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowLeft"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowLeft"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowRight"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowLeft"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowLeft"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowRight"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowLeft"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowLeft"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowRight"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowLeft"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowLeft"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowRight"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowLeft"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowLeft"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowRight"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowLeft"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2600
+  },
+  {
+   "type": "key",
+   "key": "ArrowLeft"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "wait_until",
+   "milliseconds": 500000,
+   "expect": {
+    "scriptGlobals": {
+     "day": 2,
+     "clock": 2
+    }
+   }
+  },
+  {
+   "type": "wait_until",
+   "milliseconds": 300000,
+   "expect": {
+    "running": false
+   }
+  },
+  {
+   "type": "wait",
+   "milliseconds": 5000
+  },
+  {
+   "type": "assert",
+   "expect": {
+    "failures": 0
+   }
+  }
+ ]
+}

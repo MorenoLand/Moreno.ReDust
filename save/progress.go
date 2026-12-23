@@ -1,175 +1,90 @@
 package save
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
+	"maps"
+	"slices"
 	"strings"
 
+	"redust/render"
 	"redust/scripts"
 )
 
+const progressVersion = 2
+
+// GameProgress is everything a saved game holds.
 type GameProgress struct {
-	Version              uint16                        `json:"version"`
-	Day                  int                           `json:"day"`
-	Clock                int                           `json:"clock"`
-	Phase                int16                         `json:"phase"`
-	GamePhase            int16                         `json:"gamePhase"`
-	SetName              string                        `json:"set"`
-	ViewName             string                        `json:"view"`
-	TownReturnScene      string                        `json:"townReturnScene,omitempty"`
-	Point                [3]int16                      `json:"point"`
-	PlayerCash           int32                         `json:"playerCash"`
-	InventoryOwners      map[string]string             `json:"inventoryOwners"`
-	InventoryHidden      map[string]bool               `json:"inventoryHidden"`
-	HandItem             string                        `json:"handItem,omitempty"`
-	HandFlag             int16                         `json:"handFlag"`
-	BoneOwner            string                        `json:"boneOwner"`
-	BoneInInventory      bool                          `json:"boneInInventory"`
-	BoneWorldVisible     bool                          `json:"boneWorldVisible"`
-	DogVisible           bool                          `json:"dogVisible"`
-	ActorPoses           map[string]string             `json:"actorPoses"`
-	ActorHeadings        map[string]int16              `json:"actorHeadings"`
-	ActorPositions       map[string][3]int16           `json:"actorPositions"`
-	StoryValues          map[string]int32              `json:"storyValues"`
-	StoryFlags           map[string]bool               `json:"storyFlags"`
-	StoryStrings         map[string]string             `json:"storyStrings,omitempty"`
-	InventoryDegrees     map[string]int16              `json:"inventoryDegrees,omitempty"`
-	ScriptLoops          *scripts.LoopSchedulerState   `json:"scriptLoops,omitempty"`
-	TrotterWalk          *scripts.NativeActorWalkState `json:"trotterWalk,omitempty"`
-	TrotterWalkFrame     int                           `json:"trotterWalkFrame,omitempty"`
-	TrotterWalkRemaining uint32                        `json:"trotterWalkRemaining,omitempty"`
-	NativeLoopKinds      bool                          `json:"nativeLoopKinds,omitempty"` // loop kinds follow FUN_004112A0; older saves used actor 2, scene 1
+	Version      int                                 `json:"version"`
+	Set          string                              `json:"set"`
+	Camera       *render.NativeCamera                `json:"camera,omitempty"`
+	Point        [3]int16                            `json:"point"`
+	SetVisible   bool                                `json:"setVisible"`
+	Stage        string                              `json:"stage"`
+	Flat         int                                 `json:"flat"`
+	StageVisible bool                                `json:"stageVisible"`
+	Casts        []string                            `json:"casts"`
+	Shops        []string                            `json:"shops"`
+	Tracks       []string                            `json:"tracks"`
+	Theme        string                              `json:"theme,omitempty"`
+	Volumes      map[string]uint8                    `json:"volumes,omitempty"`
+	Looped       []string                            `json:"loopedSounds,omitempty"`
+	Order        []string                            `json:"actorOrder,omitempty"`
+	Actors       map[string]scripts.ActorRecordState `json:"scriptActors"`
+	Sources      map[string]string                   `json:"actorSources,omitempty"`
+	Props        *scripts.ScriptPropsState           `json:"scriptProps"`
+	Origins      map[string][2]string                `json:"propSources,omitempty"`
+	Loops        *scripts.LoopSchedulerState         `json:"scriptLoops"`
+	Globals      []scripts.GlobalVariable            `json:"scriptGlobals"`
+	Interval     int32                               `json:"frameInterval"`
+	Grab         bool                                `json:"puppetGrab"`
+	Base         string                              `json:"puppetBase,omitempty"`
+	Frames       int32                               `json:"frames"`
+	ActionMask   int                                 `json:"actionFrames"`
 
-	// ScriptActors holds the interpreter-managed actors' records.
-	ScriptActors map[string]scripts.ActorRecordState `json:"scriptActors,omitempty"`
-	// ScriptProps holds the prop table, the prop records and the balls the scripts
-	// have set up. Saves from before it carry none.
-	ScriptProps *scripts.ScriptPropsState `json:"scriptProps,omitempty"`
-	// ScriptGlobals holds the interpreter's global variables.
-	ScriptGlobals []scripts.GlobalVariable `json:"scriptGlobals,omitempty"`
-	// PuppetParams are the eight puppetparam slots (DAT_0045999C..AA), which
-	// sit in the 0x21E-byte globals block the native serializer writes. Slot 7
-	// is the SUBTITLES option.
-	PuppetParams *[8]int16 `json:"puppetParams,omitempty"`
-	// ScriptContextPages holds the nine script context pages (pages 0 through 8)
-	// as their Pascal text, which path() reads. Saves from before the pages were
-	// saved carry none, and DecodeGameProgress gives them the engine-start pages.
-	ScriptContextPages [][]byte `json:"scriptContextPages,omitempty"`
-	// KeyAborts is the keyaborts flag (DAT_00459996). A .rtd keeps it in resource 1
-	// at +0xF6, and the pages and puppet parameters above in their native blocks, so
-	// the .rtd state record leaves all three out. Saves from before it carry none.
-	KeyAborts *int16 `json:"keyAborts,omitempty"`
+	// Owners is where saves of version 1 kept the inventory.
+	Owners map[string]string `json:"inventoryOwners,omitempty"`
+
+	// The container's own blocks hold these.
+	ContextPages [][]byte `json:"-"`
+	PuppetParams [8]int16 `json:"-"`
+	KeyAborts    int16    `json:"-"`
+	Palette      []byte   `json:"-"`
 }
 
-func GameProgressPath(directory, gameName string) (string, error) {
-	gameName = strings.TrimSpace(gameName)
-	if gameName == "" || gameName == "." || gameName == ".." || strings.ContainsAny(gameName, `/\\`) {
-		return "", fmt.Errorf("game save name %q is invalid", gameName)
-	}
-	return filepath.Join(directory, gameName+".redust.json"), nil
-}
+// Current reports a save written with the whole engine state in it.
+func (p GameProgress) Current() bool { return p.Version >= progressVersion }
 
-func ValidateGameProgress(state GameProgress) error {
-	if state.Version != 1 {
-		return fmt.Errorf("game save version %d is unsupported", state.Version)
-	}
-	if state.Day < 1 || state.Day > 5 || state.Clock < 1 || state.Clock > 3 || state.Point[2] < 1 || state.Point[2] > 4 {
-		return fmt.Errorf("game save time/position is invalid: day=%d clock=%d point=%v", state.Day, state.Clock, state.Point)
-	}
-	if state.SetName == "" || state.ViewName == "" || state.PlayerCash < 0 {
-		return fmt.Errorf("game save set/view/cash state is invalid")
-	}
-	if state.ScriptLoops != nil {
-		if err := state.ScriptLoops.Validate(); err != nil {
-			return fmt.Errorf("game save loops: %w", err)
-		}
-	}
-	if state.TrotterWalkFrame < 0 || state.TrotterWalkFrame > 15 {
-		return fmt.Errorf("game save Trotter walk frame %d is outside 0..15", state.TrotterWalkFrame)
-	}
-	if state.TrotterWalk != nil {
-		if err := state.TrotterWalk.Validate(); err != nil {
-			return fmt.Errorf("game save Trotter walk: %w", err)
-		}
-	}
-	if len(state.ScriptContextPages) != 0 {
-		if _, err := scripts.ContextPagesFromTexts(state.ScriptContextPages); err != nil {
-			return fmt.Errorf("game save script pages: %w", err)
-		}
-	}
-	return nil
-}
+// bootGlobals are the settings the boot script makes before the first day; version 1 saves lack them.
+var bootGlobals = []scripts.GlobalVariable{{Name: "threecount", Kind: 4, Int: 1}, {Name: "fourcount", Kind: 4, Int: 1}, {Name: "fivecount", Kind: 4, Int: 1}, {Name: "debugging", Kind: 2}, {Name: "handitem", Kind: 3}, {Name: "isrepeat", Kind: 2}, {Name: "keynorth", Kind: 3, Text: "W"}, {Name: "keyeast", Kind: 3, Text: "D"}, {Name: "keywest", Kind: 3, Text: "A"}}
 
-func EncodeGameProgress(state GameProgress) ([]byte, error) {
-	if err := ValidateGameProgress(state); err != nil {
-		return nil, err
-	}
-	data, err := json.MarshalIndent(state, "", "\t")
-	if err != nil {
-		return nil, fmt.Errorf("encode game progress: %w", err)
-	}
-	return append(data, '\n'), nil
-}
+// bootCopies are the props the shop scripts copy from others when they open, by shop and original.
+var bootCopies = map[string][2]string{"dung2": {"house", "dung1"}, "buildrand2": {"house", "buildrand1"}, "buildrand3": {"house", "buildrand1"}, "table2": {"house", "table1"}, "powderkeg2": {"house", "powderkeg1"}, "powderkeg3": {"house", "powderkeg1"}}
 
-func DecodeGameProgress(data []byte) (GameProgress, error) {
-	var state GameProgress
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&state); err != nil {
-		return GameProgress{}, fmt.Errorf("decode game progress: %w", err)
-	}
-	if len(state.ScriptContextPages) == 0 {
-		// A save from before the pages were saved: the boot state, the nearest record.
-		state.ScriptContextPages = scripts.BootContextPageTexts()
-	}
-	if err := ValidateGameProgress(state); err != nil {
+// bootActors are the actors the cast scripts copy from others when they open.
+var bootActors = map[string]string{"bird2": "bird1", "bird3": "bird1", "bird4": "bird1", "bird5": "bird1", "bounty2": "bounty1", "bounty3": "bounty1", "bounty4": "bounty1", "bounty5": "bounty1", "chicken2": "chicken1", "chicken3": "chicken1", "horse2": "horse1", "horse3": "horse1", "kidgang2": "kidgang1", "kidgang3": "kidgang1", "kidgang4": "kidgang1", "kidgang5": "kidgang1"}
+
+// decodeProgress reads the state record; a version 1 save starts from the files a new game opens.
+func decodeProgress(data []byte) (GameProgress, error) {
+	state := GameProgress{SetVisible: true, StageVisible: true, Interval: 3, Grab: true, Stage: "DATA/NEW.FLT", Casts: []string{"DATA/GANG.CST", "DATA/EXTRA.CST"}, Shops: []string{"DATA/HOUSE.PRP", "DATA/INVEN.PRP"}, Tracks: []string{"DATA/UNILIB.SND"}}
+	if err := json.Unmarshal(data, &state); err != nil {
 		return GameProgress{}, err
 	}
+	if state.Version < 1 || state.Version > progressVersion {
+		return GameProgress{}, fmt.Errorf("saved game state version %d is unknown", state.Version)
+	}
+	if !state.Current() {
+		state.Origins, state.Sources = maps.Clone(bootCopies), maps.Clone(bootActors)
+		for _, variable := range bootGlobals {
+			if !slices.ContainsFunc(state.Globals, func(saved scripts.GlobalVariable) bool { return strings.EqualFold(saved.Name, variable.Name) }) {
+				state.Globals = append(state.Globals, variable)
+			}
+		}
+	}
+	if state.Loops != nil {
+		if err := state.Loops.Validate(); err != nil {
+			return GameProgress{}, err
+		}
+	}
 	return state, nil
-}
-
-func SaveGameProgress(path string, state GameProgress) error {
-	data, err := EncodeGameProgress(state)
-	if err != nil {
-		return err
-	}
-	directory := filepath.Dir(path)
-	if err := os.MkdirAll(directory, 0o700); err != nil {
-		return fmt.Errorf("create save directory: %w", err)
-	}
-	temporary, err := os.CreateTemp(directory, ".redust-save-*.tmp")
-	if err != nil {
-		return fmt.Errorf("create temporary save: %w", err)
-	}
-	temporaryPath := temporary.Name()
-	if _, err := temporary.Write(data); err != nil {
-		_ = temporary.Close()
-		_ = os.Remove(temporaryPath)
-		return fmt.Errorf("write temporary save: %w", err)
-	}
-	if err := temporary.Sync(); err != nil {
-		_ = temporary.Close()
-		_ = os.Remove(temporaryPath)
-		return fmt.Errorf("sync temporary save: %w", err)
-	}
-	if err := temporary.Close(); err != nil {
-		_ = os.Remove(temporaryPath)
-		return fmt.Errorf("close temporary save: %w", err)
-	}
-	if err := os.Rename(temporaryPath, path); err != nil {
-		_ = os.Remove(temporaryPath)
-		return fmt.Errorf("replace game save: %w", err)
-	}
-	return nil
-}
-
-func LoadGameProgress(path string) (GameProgress, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return GameProgress{}, fmt.Errorf("read game save: %w", err)
-	}
-	return DecodeGameProgress(data)
 }

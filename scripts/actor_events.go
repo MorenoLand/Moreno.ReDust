@@ -1,7 +1,6 @@
 package scripts
 
 import (
-	"fmt"
 	"strings"
 )
 
@@ -119,81 +118,12 @@ func NativeTurnStep(current, target, speed int16) int16 {
 	return int16(position)
 }
 
-type NativeActorWalkJob struct {
-	start, target [3]int16
-	distance      int
-	progress      int
-	speed         int16
-	heading       int16
-}
-
-type NativeActorWalkState struct {
-	Start    [3]int16 `json:"start"`
-	Target   [3]int16 `json:"target"`
-	Distance int      `json:"distance"`
-	Progress int      `json:"progress"`
-	Speed    int16    `json:"speed"`
-	Heading  int16    `json:"heading"`
-}
-
-func (job NativeActorWalkJob) Snapshot() NativeActorWalkState {
-	return NativeActorWalkState{Start: job.start, Target: job.target, Distance: job.distance, Progress: job.progress, Speed: job.speed, Heading: job.heading}
-}
-
-func (state NativeActorWalkState) Validate() error {
-	if state.Distance < 0 || state.Progress < 0 || state.Progress > state.Distance || state.Speed < 0 || state.Heading < 0 || state.Heading > 255 {
-		return fmt.Errorf("actor walk state is invalid: distance=%d progress=%d speed=%d heading=%d", state.Distance, state.Progress, state.Speed, state.Heading)
-	}
-	expected := NewNativeActorWalkJob(state.Start, state.Target, state.Heading, state.Speed)
-	if state.Distance != expected.distance {
-		return fmt.Errorf("actor walk distance %d differs from original route distance %d", state.Distance, expected.distance)
-	}
-	return nil
-}
-
-func RestoreNativeActorWalkJob(state NativeActorWalkState) (*NativeActorWalkJob, error) {
-	if err := state.Validate(); err != nil {
-		return nil, err
-	}
-	return &NativeActorWalkJob{start: state.Start, target: state.Target, distance: state.Distance, progress: state.Progress, speed: state.Speed, heading: state.Heading}, nil
-}
-
 func LeroyMouseDownAction(day, distance, hotDistance int) bool {
 	return day != 5 && distance < hotDistance
 }
 
-func NativeActorDistance2D(first, second [3]int16) int {
-	dx, dy := int64(first[0])-int64(second[0]), int64(first[1])-int64(second[1])
-	return int(NativeIntegerSqrt(uint64(dx*dx + dy*dy)))
-}
-
 func NativeWalktopuppetAxisAligned(actor, player [3]int16) bool {
 	return int(player[0])/256-int(actor[0])/256 == 0 || int(player[1])/256-int(actor[1])/256 == 0
-}
-
-func NewNativeActorWalkJob(start, target [3]int16, heading, speed int16) NativeActorWalkJob {
-	dx, dy, dz := int64(start[0])-int64(target[0]), int64(start[1])-int64(target[1]), int64(start[2])-int64(target[2])
-	distance := int(NativeIntegerSqrt(uint64(dx*dx + dy*dy + dz*dz)))
-	return NativeActorWalkJob{start: start, target: target, distance: distance, speed: speed, heading: heading}
-}
-
-func (job *NativeActorWalkJob) Pass(position [3]int16, heading, turnSpeed int16) ([3]int16, int16, bool) {
-	if heading != job.heading {
-		heading = NativeTurnStep(heading, job.heading, turnSpeed)
-		return position, heading, true
-	}
-	if job.distance == 0 {
-		return job.target, heading, false
-	}
-	job.progress += int(job.speed)
-	if job.progress > job.distance {
-		job.progress = job.distance
-	}
-	for axis := range job.start {
-		delta := int64(job.start[axis]) - int64(job.target[axis])
-		position[axis] = int16(int64(job.start[axis]) - delta*int64(job.progress)/int64(job.distance))
-	}
-	return position, heading, job.progress < job.distance
 }
 
 func NativeIntegerSqrt(value uint64) uint64 {

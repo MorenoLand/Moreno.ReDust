@@ -1,12 +1,10 @@
 package scripts
 
-// walkingActors lists the actors that hold a walk or turn job, in load order. The
-// native table has sixteen walk slots (DAT_00442E68); the port keeps a job on each
-// actor, so an actor with a job stands in for an occupied slot.
+// walkingActors lists the actors in the occupied walk slots (DAT_00442E68), in slot order.
 func (t *ScriptActors) walkingActors() []*ActorRecord {
 	var walking []*ActorRecord
-	for _, key := range t.order {
-		if actor := t.actors[key]; actor != nil && actor.Job != nil {
+	for _, actor := range t.jobs {
+		if actor != nil {
 			walking = append(walking, actor)
 		}
 	}

@@ -1,4 +1,5 @@
 {
+ "start": "global day,clock,phase\nday=3\nclock=3\nphase=2\nsendtostage(initall(\"town\",\"nite.set\"))\nsendtostage(gotospecial(\"bank.set\",\"scene d1\",\"west\"))",
  "actions": [
   {
    "type": "wait",
