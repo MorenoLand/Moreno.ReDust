@@ -112,8 +112,10 @@ func (r *Runtime) Load(path, game string) error {
 		r.setPalette(state.Palette)
 	} else if r.set != nil {
 		r.setPalette(r.set.Palette())
-		if status := r.send("sendtoset(openset())"); status != 0 {
-			r.fail("open the saved set: status %#x", status)
+		for _, message := range []string{"sendtoset(openset())", "sendtoflat(currentflat(),openflat())"} {
+			if status := r.send(message); status != 0 {
+				r.fail("%s after opening a saved game: status %#x", message, status)
+			}
 		}
 	}
 	return r.present()
