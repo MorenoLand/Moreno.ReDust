@@ -1,0 +1,73 @@
+{
+ "start": "global day,clock,phase\nday=1\nclock=3\nphase=2\nsendtostage(gotospecial(\"hotroom.set\",\"scene a1\",\"west\"))",
+ "actions": [
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "click",
+   "x": 300,
+   "y": 240
+  },
+  {
+   "type": "wait_until",
+   "milliseconds": 60000,
+   "expect": {
+    "movieFrame": 1
+   }
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "click",
+   "x": 260,
+   "y": 130
+  },
+  {
+   "type": "wait_until",
+   "milliseconds": 60000,
+   "expect": {
+    "movieFrame": 3
+   }
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1500
+  },
+  {
+   "type": "click",
+   "x": 260,
+   "y": 130
+  },
+  {
+   "type": "wait_until",
+   "milliseconds": 500000,
+   "expect": {
+    "scriptGlobals": {
+     "day": 2,
+     "clock": 1
+    }
+   }
+  },
+  {
+   "type": "wait_until",
+   "milliseconds": 300000,
+   "expect": {
+    "running": false
+   }
+  },
+  {
+   "type": "wait",
+   "milliseconds": 5000
+  },
+  {
+   "type": "assert",
+   "expect": {
+    "failures": 0
+   }
+  }
+ ]
+}
