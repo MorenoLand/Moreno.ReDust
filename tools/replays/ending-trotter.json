@@ -1,0 +1,141 @@
+{
+ "start": "global day,clock,phase\nday=4\nclock=3\nphase=3\nsendtostage(advanceday())",
+ "actions": [
+  {
+   "type": "wait",
+   "milliseconds": 2000
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2500
+  },
+  {
+   "type": "key",
+   "key": "ArrowUp"
+  },
+  {
+   "type": "wait",
+   "milliseconds": 2500
+  },
+  {
+   "type": "choose",
+   "text": "happened while I've been gone",
+   "milliseconds": 600000
+  },
+  {
+   "type": "choose",
+   "text": "ranch with Nate",
+   "milliseconds": 600000
+  },
+  {
+   "type": "wait_until",
+   "milliseconds": 300000,
+   "expect": {
+    "movie": "trottend.mov"
+   }
+  },
+  {
+   "type": "wait",
+   "milliseconds": 1000
+  },
+  {
+   "type": "wait_until",
+   "milliseconds": 600000,
+   "expect": {
+    "stage": "cred.flt"
+   }
+  },
+  {
+   "type": "wait",
+   "milliseconds": 6000
+  },
+  {
+   "type": "wait",
+   "milliseconds": 40000
+  },
+  {
+   "type": "assert",
+   "expect": {
+    "failures": 0,
+    "stage": "cred.flt"
+   }
+  },
+  {
+   "type": "click",
+   "x": 250,
+   "y": 150
+  },
+  {
+   "type": "quit",
+   "milliseconds": 5000
+  }
+ ]
+}

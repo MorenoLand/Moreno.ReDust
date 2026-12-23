@@ -76,6 +76,9 @@ func (r *Runtime) PlaySilent(path string, begin func() (loaded bool, err error))
 	}
 	r.step = run.step
 	if err := r.Run(begin); err != errReplayDone {
+		if err == nil && run.at == len(run.actions)-1 && run.actions[run.at].Type == "quit" {
+			return nil
+		}
 		if err == nil {
 			err = fmt.Errorf("the game ended at replay action %d of %d", run.at+1, len(run.actions))
 		}
@@ -153,7 +156,7 @@ func (p *replay) step() error {
 			in.move(area.Min.Add(area.Size().Div(2)))
 			in.press(true)
 			p.lifting = true
-		case "wait", "wait_until":
+		case "wait", "wait_until", "quit":
 			now := native.NativeTickMilliseconds()
 			if !p.waiting {
 				p.waiting, p.until = true, now+action.Milliseconds
@@ -161,6 +164,9 @@ func (p *replay) step() error {
 			mismatch := error(nil)
 			if action.Type == "wait_until" {
 				mismatch = compareState(p.r.State(), action.Expect, "state")
+			}
+			if action.Type == "quit" {
+				mismatch = errors.New("the game is still running")
 			}
 			if late := int32(now-p.until) >= 0; action.Type == "wait" && !late || mismatch != nil && !late {
 				return nil
@@ -200,7 +206,7 @@ func (a silentAction) validate() error {
 		if a.X == nil || a.Y == nil {
 			return fmt.Errorf("%s requires x and y", a.Type)
 		}
-	case "wait", "wait_until":
+	case "wait", "wait_until", "quit":
 		if a.Milliseconds > 600000 || a.Type == "wait_until" && a.Expect == nil {
 			return fmt.Errorf("%s requires at most 600000 milliseconds and wait_until an expect object", a.Type)
 		}
@@ -238,7 +244,7 @@ func (r *Runtime) State() map[string]any {
 			actors[strings.ToLower(name)] = *actor
 		}
 	}
-	return map[string]any{"scriptGlobals": globals, "scriptProps": props, "scriptActors": actors, "set": strings.ToLower(r.currentSet()), "scene": strings.ToLower(r.sceneName()), "direction": r.direction(), "flat": strings.ToLower(r.flatName(r.flat)), "puppet": strings.ToLower(r.puppetName()), "choices": r.choiceTexts(), "movie": strings.ToLower(r.movieName), "movieFrame": r.movieFrame, "theme": strings.ToLower(r.themeName), "cursor": r.cursor.get().name, "boxes": r.boxes, "running": r.running || len(r.queued) > 0, "failures": len(r.Failures)}
+	return map[string]any{"scriptGlobals": globals, "scriptProps": props, "scriptActors": actors, "set": strings.ToLower(r.currentSet()), "scene": strings.ToLower(r.sceneName()), "direction": r.direction(), "stage": strings.ToLower(r.stageName()), "flat": strings.ToLower(r.flatName(r.flat)), "puppet": strings.ToLower(r.puppetName()), "choices": r.choiceTexts(), "movie": strings.ToLower(r.movieName), "movieFrame": r.movieFrame, "theme": strings.ToLower(r.themeName), "cursor": r.cursor.get().name, "boxes": r.boxes, "running": r.running || len(r.queued) > 0, "failures": len(r.Failures)}
 }
 
 // watched lists the state at dotted paths, separated by commas; without any it shows where the game is.
