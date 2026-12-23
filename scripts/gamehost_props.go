@@ -721,21 +721,6 @@ func (h *GameHost) propCommand(name string, call *ScriptCall) (consumed int, sta
 			h.Props.AddToTable(args[1].Text)
 		}
 		return consumed, 0, true, nil
-	case "voicesound", "singlesound", "dualsound", "multiplesound":
-		args, consumed, status, err := call.Args()
-		if err != nil || status != 0 {
-			return 0, status, true, err
-		}
-		if len(args) == 0 || args[0].Kind != 3 {
-			return 0, ScriptStatusWrongType, true, nil
-		}
-		if name == "voicesound" && h.Env.Voice != nil {
-			return consumed, 0, true, h.Env.Voice(args[0].Text)
-		}
-		if h.Env.Sound == nil {
-			return 0, 0, true, fmt.Errorf("%w: %s has no audio output", ErrHostOpcodeUnimplemented, name)
-		}
-		return consumed, 0, true, h.Env.Sound(args[0].Text)
 	}
 	return 0, 0, false, nil
 }

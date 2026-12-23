@@ -2,6 +2,7 @@ package audio
 
 import (
 	"maps"
+	"slices"
 	"strings"
 
 	ebitenaudio "github.com/hajimehoshi/ebiten/v2/audio"
@@ -35,8 +36,7 @@ type soundChannel struct {
 }
 
 // Tracks is the open track file list with the sound channels scripts drive:
-// one-shot sounds, looping sounds, per-sound volumes and pans and the voice
-// channel.
+// sounds, per-sound loop flags, volumes and pans, and the voice channel.
 type Tracks struct {
 	workspace assets.Workspace
 	// Resolve maps a track name to its asset path through the stage-file search
@@ -44,11 +44,12 @@ type Tracks struct {
 	Resolve   func(name string) (path string, ok bool)
 	context   *ebitenaudio.Context
 	open      []*OpenTrack
-	loops     map[string]*Player
+	loops     map[string]bool
 	volumes   map[string]uint8
 	pans      map[string]uint8
 	voice     *Player
 	voiceName string
+	voiceBank *SoundBank
 	// channels are the two sound channels bothsound plays on (native 1 and 2).
 	channels [2]soundChannel
 	// OnClose is told when a track is released, so a theme playing from it
@@ -59,12 +60,7 @@ type Tracks struct {
 // NewTracks returns an empty list. The context may be nil, in which case
 // the files are tracked but nothing sounds.
 func NewTracks(workspace assets.Workspace, context *ebitenaudio.Context) *Tracks {
-	return &Tracks{workspace: workspace, context: context, loops: map[string]*Player{}, volumes: map[string]uint8{}, pans: map[string]uint8{}}
-}
-
-// Adopt appends a bank the caller already opened (UNILIB.SND at boot).
-func (t *Tracks) Adopt(file string, bank *SoundBank) {
-	t.open = append(t.open, &OpenTrack{File: file, Name: bank.ThemeName(), Bank: bank})
+	return &Tracks{workspace: workspace, context: context, loops: map[string]bool{}, volumes: map[string]uint8{}, pans: map[string]uint8{}}
 }
 
 // Open returns the open tracks in the order they were opened.
@@ -120,13 +116,10 @@ func (t *Tracks) CloseTrack(name string) bool {
 		if t.OnClose != nil {
 			t.OnClose(track)
 		}
-		for sound, player := range t.loops {
-			if track.Bank.Has(sound) {
-				_ = player.Close()
-				delete(t.loops, sound)
-			}
+		// FUN_00434C40 halts the channels whose sound came from the track.
+		if t.voiceBank == track.Bank {
+			t.HaltVoice()
 		}
-		// FUN_00434C40 halts the sound channels whose sound came from the track.
 		for channel := range t.channels {
 			if t.channels[channel].bank == track.Bank {
 				t.stopChannel(channel)
@@ -135,22 +128,21 @@ func (t *Tracks) CloseTrack(name string) bool {
 		_ = track.Bank.Close()
 		t.open = append(t.open[:index], t.open[index+1:]...)
 		// FUN_0040E650 frees the closed track's sound records, and a reopened
-		// sound is rebuilt at defaultPan, so a pan with no open holder is dropped.
-		for sound := range t.pans {
-			if t.lookup(sound) == nil {
-				delete(t.pans, sound)
-			}
-		}
+		// sound is rebuilt with its defaults (FUN_00434A10): unlooped, full level, centred.
+		closed := func(sound string) bool { return t.lookup(sound) == nil }
+		maps.DeleteFunc(t.pans, func(sound string, _ uint8) bool { return closed(sound) })
+		maps.DeleteFunc(t.volumes, func(sound string, _ uint8) bool { return closed(sound) })
+		maps.DeleteFunc(t.loops, func(sound string, _ bool) bool { return closed(sound) })
 		return true
 	}
 	return false
 }
 
-// lookup is FUN_0040F210: the first open track holding the sound.
+// lookup is FUN_0040F210: the first open track whose first sound table holds the sound. The
+// voice table is not searched.
 func (t *Tracks) lookup(name string) *OpenTrack {
-	key := strings.ToLower(name)
 	for _, track := range t.open {
-		if track.Bank.Has(key) {
+		if track.Bank.HasFirstTable(name) {
 			return track
 		}
 	}
@@ -177,9 +169,7 @@ func (t *Tracks) SetVolume(name string, level int) {
 	}
 	key := strings.ToLower(name)
 	t.volumes[key] = uint8(level)
-	if player := t.loops[key]; player != nil {
-		player.SetVolume(float64(level) / 255)
-	}
+	t.eachPlaying(key, func(player *Player) { player.SetVolume(float64(level) / 255) })
 }
 
 // Volumes copies the levels scripts have set.
@@ -248,9 +238,62 @@ func (t *Tracks) SetWaveVolume(level int) error {
 	return SetWaveVolume(level)
 }
 
-// Play starts a sound once at its volume. A missing sound or context is not
-// an error here; the caller decides whether an unknown name matters.
-func (t *Tracks) Play(name string, voice bool) (found bool, err error) {
+// eachPlaying visits every channel, voice included, that plays the named sound.
+func (t *Tracks) eachPlaying(key string, visit func(player *Player)) {
+	for index := range t.channels {
+		if strings.EqualFold(t.channels[index].name, key) && t.channels[index].busy() {
+			visit(t.channels[index].player)
+		}
+	}
+	if t.voiceName == key && t.voice.IsPlaying() {
+		visit(t.voice)
+	}
+}
+
+// playVoice is voicesound (FUN_0040E870 -> FUN_00435300): it always takes the voice channel.
+func (t *Tracks) playVoice(name string) (found bool, err error) {
+	track := t.lookup(name)
+	if track == nil || t.context == nil {
+		return track != nil, nil
+	}
+	t.HaltVoice()
+	key := strings.ToLower(name)
+	player, err := track.Bank.Start(t.context, key, t.Volume(name), t.loops[key])
+	if err != nil {
+		return true, err
+	}
+	t.voice, t.voiceName, t.voiceBank = player, key, track.Bank
+	return true, nil
+}
+
+// channelFor gives the channel a sound goes to, and whether it plays at all. bothsound
+// (FUN_00435240) always takes the channel with the lower resource; singlesound and dualsound
+// (FUN_00435050) only with a higher one that the other channel does not hold; multiplesound
+// (FUN_00435140) also with an equal one, and it restarts a sound on the channel that holds it.
+func (t *Tracks) channelFor(statement string, resource uint32) (int, bool) {
+	low, high := 1, 0
+	if t.channels[0].resource < t.channels[1].resource {
+		low, high = 0, 1
+	}
+	switch statement {
+	case "singlesound", "dualsound":
+		return low, resource > t.channels[low].resource && resource != t.channels[high].resource
+	case "multiplesound":
+		if resource == t.channels[high].resource {
+			return high, true
+		}
+		return low, resource >= t.channels[low].resource
+	}
+	return low, true
+}
+
+// StartSound runs a sound statement: the first sound table of each open track is searched
+// (FUN_0040F210), and the sound starts on the statement's channel. With the audio system down
+// (DAT_0045E068 clear) the search still runs and nothing is queued.
+func (t *Tracks) StartSound(statement, name string) (found bool, err error) {
+	if statement == "voicesound" {
+		return t.playVoice(name)
+	}
 	track := t.lookup(name)
 	if track == nil {
 		return false, nil
@@ -258,64 +301,21 @@ func (t *Tracks) Play(name string, voice bool) (found bool, err error) {
 	if t.context == nil {
 		return true, nil
 	}
-	player, err := track.Bank.PlayOne(t.context, strings.ToLower(name), t.Volume(name))
-	if err != nil {
-		return true, err
-	}
-	if voice {
-		if t.voice != nil {
-			_ = t.voice.Close()
-		}
-		t.voice, t.voiceName = player, strings.ToLower(name)
-	} else {
-		track.Bank.adopt(player)
-	}
-	return true, nil
-}
-
-// PlaySound is bothsound. FUN_0040E830 searches the first sound table of each
-// open track (FUN_0040F210, found false is status 0x0A), then FUN_00435240
-// queues the sound on a sound channel. With the audio system down
-// (DAT_0045E068 clear) the search still runs and nothing is queued.
-func (t *Tracks) PlaySound(name string) (found bool, err error) {
-	track := t.lookupFirst(name)
-	if track == nil {
-		return false, nil
-	}
-	if t.context == nil {
-		return true, nil
-	}
 	t.pollChannels()
-	// FUN_00435240 takes channel 1 when its resource index is below channel 2's,
-	// and channel 2 otherwise.
-	index := 1
-	if t.channels[0].resource < t.channels[1].resource {
-		index = 0
+	key := strings.ToLower(name)
+	index, plays := t.channelFor(statement, track.Bank.Resource(key))
+	if !plays {
+		return true, nil
 	}
 	// FUN_00433F00 stops what the channel was playing (FUN_00433B50) first.
 	t.stopChannel(index)
-	key := strings.ToLower(name)
 	t.channels[index] = soundChannel{resource: track.Bank.Resource(key), name: track.Bank.Spelling(key), bank: track.Bank}
-	// The record's loop word (+0x33) is copied with the sound. FUN_004341C0 turns
-	// it into the channel's repeat counter (DAT_00446510), which is not decoded,
-	// so the sound plays once here, as singlesound does.
-	player, err := track.Bank.PlayOne(t.context, key, t.Volume(name))
+	player, err := track.Bank.Start(t.context, key, t.Volume(name), t.loops[key])
 	if err != nil {
 		return true, err
 	}
 	t.channels[index].player = player
 	return true, nil
-}
-
-// lookupFirst is FUN_0040F210's search: the first open track whose first sound
-// table holds the sound. The voice table is not searched.
-func (t *Tracks) lookupFirst(name string) *OpenTrack {
-	for _, track := range t.open {
-		if track.Bank.HasFirstTable(name) {
-			return track
-		}
-	}
-	return nil
 }
 
 // pollChannels is the clean-up FUN_00434B80 runs before the channels are read:
@@ -390,33 +390,24 @@ func (t *Tracks) CurrentSound() string {
 	return ""
 }
 
-// SoundLoop is the soundloop statement.
+// SoundLoop is the soundloop statement (FUN_004354F0). It only sets the sound's loop word, for the
+// next time it starts and for the channels playing it now; a cleared loop ends after its pass.
 func (t *Tracks) SoundLoop(name string, on bool) bool {
-	track := t.lookup(name)
-	if track == nil {
+	if t.lookup(name) == nil {
 		return false
 	}
 	key := strings.ToLower(name)
-	if !on {
-		if player := t.loops[key]; player != nil {
-			_ = player.Close()
-			delete(t.loops, key)
-		}
-		return true
+	if on {
+		t.loops[key] = true
+	} else {
+		delete(t.loops, key)
 	}
-	if t.loops[key] != nil {
-		return true
-	}
-	if t.context == nil {
-		t.loops[key] = nil
-		return true
-	}
-	player, err := track.Bank.PlayLoop(t.context, key, t.Volume(name))
-	if err == nil && player != nil {
-		t.loops[key] = player
-	}
+	t.eachPlaying(key, func(player *Player) { player.SetLoop(on) })
 	return true
 }
+
+// Loops copies the names of the sounds whose loop word is set.
+func (t *Tracks) Loops() []string { return slices.Sorted(maps.Keys(t.loops)) }
 
 // Looping is the soundloop value: found is false when no open track holds
 // the sound.
@@ -424,21 +415,11 @@ func (t *Tracks) Looping(name string) (looping, found bool) {
 	if t.lookup(name) == nil {
 		return false, false
 	}
-	_, looping = t.loops[strings.ToLower(name)]
-	return looping, true
+	return t.loops[strings.ToLower(name)], true
 }
 
-// HaltSound stops one-shot sounds and loops (FUN_0040E8D0).
+// HaltSound stops the two sound channels (FUN_0040E8D0).
 func (t *Tracks) HaltSound() {
-	for key, player := range t.loops {
-		if player != nil {
-			_ = player.Close()
-		}
-		delete(t.loops, key)
-	}
-	for _, track := range t.open {
-		track.Bank.haltPlayers()
-	}
 	// FUN_00434C90 with (1,1,0,0) halts the two sound channels.
 	for index := range t.channels {
 		t.stopChannel(index)
@@ -450,14 +431,13 @@ func (t *Tracks) HaltVoice() {
 	if t.voice != nil {
 		_ = t.voice.Close()
 	}
-	t.voice, t.voiceName = nil, ""
+	t.voice, t.voiceName, t.voiceBank = nil, "", nil
 }
 
 // CurrentVoice is currentvoice: the sound on the voice channel while it plays.
 func (t *Tracks) CurrentVoice() string {
 	if t.voice != nil && !t.voice.IsPlaying() {
-		_ = t.voice.Close()
-		t.voice, t.voiceName = nil, ""
+		t.HaltVoice()
 	}
 	return t.voiceName
 }
@@ -493,20 +473,11 @@ func (t *Tracks) SoundName(name string, index int) (sound string, found bool, er
 	return names[index-1], true, nil
 }
 
-// Close releases every open track except those adopted from the caller.
+// Close stops every sound and releases every open track.
 func (t *Tracks) Close() {
 	t.HaltSound()
 	t.HaltVoice()
-}
-
-func (b *SoundBank) adopt(player *Player) { b.players = append(b.players, player) }
-
-func (b *SoundBank) haltPlayers() {
-	if b == nil {
-		return
+	for len(t.open) > 0 {
+		t.CloseTrack(t.open[0].Name)
 	}
-	for _, player := range b.players {
-		_ = player.Close()
-	}
-	b.players = nil
 }

@@ -122,7 +122,6 @@ func decodeMovieRuns(data []byte, position int, pixels []byte, destinationPtr *i
 	destination := *destinationPtr
 	defer func() { *destinationPtr = destination }()
 	remaining := width
-	trace := make([]string, 0, 12)
 	for remaining > 0 {
 		if position >= len(data) {
 			return position, fmt.Errorf("run stream ended with %d pixels remaining", remaining)
@@ -138,10 +137,6 @@ func decodeMovieRuns(data []byte, position int, pixels []byte, destinationPtr *i
 			length = int(data[position]) + 32
 			position++
 		}
-		trace = append(trace, fmt.Sprintf("%d:%02x:%d:%d", tokenOffset, token, destination, length))
-		if len(trace) > 12 {
-			trace = trace[1:]
-		}
 		destinationEnd := destination + length
 		switch token & 7 {
 		case 0:
@@ -154,14 +149,14 @@ func decodeMovieRuns(data []byte, position int, pixels []byte, destinationPtr *i
 				var err error
 				position, err = decodeMovieEntropy(data, position, pixels, destination+1, destination, length-1)
 				if err != nil {
-					return position, fmt.Errorf("entropy seed run: %w; runs %v", err, trace)
+					return position, fmt.Errorf("entropy seed run at byte %d: %w", tokenOffset, err)
 				}
 			}
 		case 1:
 			var err error
 			position, err = decodeMovieEntropy(data, position, pixels, destination, reference, length)
 			if err != nil {
-				return position, fmt.Errorf("entropy run: %w; runs %v", err, trace)
+				return position, fmt.Errorf("entropy run at byte %d: %w", tokenOffset, err)
 			}
 		case 2:
 		case 3:
@@ -203,7 +198,7 @@ func decodeMovieRuns(data []byte, position int, pixels []byte, destinationPtr *i
 			position += 2
 			source := destination - distance
 			if source < 0 || destinationEnd > len(pixels) {
-				return position, fmt.Errorf("back-reference distance %d at pixel %d from token 0x%02x at byte %d leaves the frame; runs %v", distance, destination, token, tokenOffset, trace)
+				return position, fmt.Errorf("back-reference distance %d at pixel %d from token 0x%02x at byte %d leaves the frame", distance, destination, token, tokenOffset)
 			}
 			for i := 0; i < length; i++ {
 				pixels[destination+i] = pixels[source+i]

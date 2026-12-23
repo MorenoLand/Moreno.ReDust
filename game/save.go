@@ -22,7 +22,7 @@ func (r *Runtime) snapshot() (save.GameProgress, error) {
 		return save.GameProgress{}, err
 	}
 	props, loops, camera := r.props.Snapshot(), r.loops.Snapshot(), r.camera
-	state := save.GameProgress{SetVisible: r.setVisible, Flat: r.flat, StageVisible: r.host.StageVisible != 0, Sources: map[string]string{}, Props: &props, Origins: map[string][2]string{}, Loops: &loops, Globals: globals, PuppetParams: r.host.PuppetParams, ContextPages: pages, Palette: append([]byte(nil), r.palette...), Interval: r.host.FrameInterval, Grab: r.host.PuppetGrab, Base: r.host.PuppetBase, KeyAborts: r.host.KeyAborts, Frames: r.passes, ActionMask: r.actionMask, Volumes: r.tracks.Volumes()}
+	state := save.GameProgress{SetVisible: r.setVisible, Flat: r.flat, StageVisible: r.host.StageVisible != 0, Sources: map[string]string{}, Props: &props, Origins: map[string][2]string{}, Loops: &loops, Globals: globals, PuppetParams: r.host.PuppetParams, ContextPages: pages, Palette: append([]byte(nil), r.palette...), Interval: r.host.FrameInterval, Grab: r.host.PuppetGrab, Base: r.host.PuppetBase, KeyAborts: r.host.KeyAborts, Frames: r.passes, ActionMask: r.actionMask, Volumes: r.tracks.Volumes(), Looped: r.tracks.Loops()}
 	if r.set != nil {
 		state.Set, state.Camera = r.set.File(), &camera
 	}
@@ -135,6 +135,9 @@ func (r *Runtime) restore(state save.GameProgress) error {
 	}
 	for name, level := range state.Volumes {
 		r.tracks.SetVolume(name, int(level))
+	}
+	for _, name := range state.Looped {
+		r.tracks.SoundLoop(name, true)
 	}
 	if err := r.restoreActors(state); err != nil {
 		return err

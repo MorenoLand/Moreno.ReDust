@@ -129,8 +129,6 @@ type GameHostEnv struct {
 	// (FUN_00425A00). The native TextOutA draws onto the DC, so the host draws the
 	// text on the frame it currently owns. Nil leaves drawstring unimplemented.
 	DrawString func(draw TextDraw) error
-	// Sound plays a UNILIB sound by name (voicesound, singlesound, ...).
-	Sound func(name string) error
 	// CurrentFlat is the open flat's name (FUN_004125C0).
 	CurrentFlat func() string
 	// FlatCount is the open stage's flat count (the dword at +0x834 of its block,
@@ -156,8 +154,6 @@ type GameHostEnv struct {
 	// returns it as a number. found is false when no view has the name. Nil makes
 	// scenefloor a gap.
 	SceneFloor func(name string) (word int16, found bool)
-	// Voice plays voicesound on the voice channel currentvoice reports.
-	Voice func(name string) error
 	// Tracks is the open track files and sound channels.
 	Tracks TrackHost
 	// StageOpen reports whether a stage is open (DAT_00459A00). pointinbutton

@@ -235,19 +235,6 @@ func (r *Runtime) wire() {
 
 func (r *Runtime) environment() scripts.GameHostEnv {
 	tracks := r.tracks
-	play := func(voice bool) func(name string) error {
-		return func(name string) error {
-			start := tracks.PlaySound
-			if voice {
-				start = func(name string) (bool, error) { return tracks.Play(name, true) }
-			}
-			found, err := start(name)
-			if err == nil && !found {
-				r.logf("sound %q is not in an open track", name)
-			}
-			return err
-		}
-	}
 	return scripts.GameHostEnv{
 		CurrentSet:  r.currentSet,
 		ResolveStar: r.star,
@@ -387,7 +374,7 @@ func (r *Runtime) environment() scripts.GameHostEnv {
 			}
 			return buttons, true, err
 		},
-		Sound: play(false), Voice: play(true), Tracks: tracks,
+		Tracks: tracks,
 		Idle: r.idle, Pump: r.pump,
 		Log:         r.options.Log,
 		Dialogs:     &dialogs{r: r},

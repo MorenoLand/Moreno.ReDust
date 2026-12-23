@@ -107,7 +107,8 @@ func ToStereoPCM16(input []byte, format PCMFormat) ([]byte, error) {
 	return output, nil
 }
 
-func NewPlayer(context *ebitenaudio.Context, input []byte, format PCMFormat) (*Player, error) {
+// NewSoundPlayer prepares one sound; loop repeats it until SetLoop turns that off.
+func NewSoundPlayer(context *ebitenaudio.Context, input []byte, format PCMFormat, loop bool) (*Player, error) {
 	if context == nil {
 		return nil, fmt.Errorf("audio context is nil")
 	}
@@ -116,13 +117,21 @@ func NewPlayer(context *ebitenaudio.Context, input []byte, format PCMFormat) (*P
 		if err != nil {
 			return nil, err
 		}
-		return newTimedPlayer(length, false), nil
+		return newTimedPlayer(length, loop), nil
 	}
 	pcm, err := stereoPCMAtRate(input, format, context.SampleRate())
 	if err != nil {
 		return nil, err
 	}
-	return newPlayer(context.NewPlayerFromBytes(pcm)), nil
+	stream := &repeatingPCM{data: pcm}
+	stream.repeat.Store(loop)
+	native, err := context.NewPlayer(stream)
+	if err != nil {
+		return nil, err
+	}
+	player := newPlayer(native)
+	player.repeat = stream
+	return player, nil
 }
 
 func NewNativePlaylist(context *ebitenaudio.Context, tracks []NativeSound, events []int, loopIndex int) (*Player, error) {

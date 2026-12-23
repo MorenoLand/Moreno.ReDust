@@ -25,6 +25,7 @@ type GameProgress struct {
 	Tracks       []string                            `json:"tracks"`
 	Theme        string                              `json:"theme,omitempty"`
 	Volumes      map[string]uint8                    `json:"volumes,omitempty"`
+	Looped       []string                            `json:"loopedSounds,omitempty"`
 	Order        []string                            `json:"actorOrder,omitempty"`
 	Actors       map[string]scripts.ActorRecordState `json:"scriptActors"`
 	Sources      map[string]string                   `json:"actorSources,omitempty"`
