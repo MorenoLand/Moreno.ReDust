@@ -302,8 +302,8 @@ func (r *Runtime) environment() scripts.GameHostEnv {
 			return r.casts[index].ScriptName, true
 		},
 		WarmRecords: func(string, string) ([]assets.WarmRecord, error) { return nil, nil },
-		Theme:       func() string { r.refreshTheme(); return r.themeName },
-		ThemeName:   func() string { r.refreshTheme(); return r.themeVoice },
+		Theme:       func() string { r.refreshTheme(); return r.themeVoice },
+		ThemeName:   func() string { r.refreshTheme(); return r.themeName },
 		ThemeVolume: func(name string, level int) {
 			if r.theme != nil && strings.EqualFold(name, r.themeName) {
 				r.theme.SetVolume(float64(level) / 255)

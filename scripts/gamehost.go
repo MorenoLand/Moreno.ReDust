@@ -86,7 +86,7 @@ type GameHostEnv struct {
 	// the shop. Each record names its cache and its block keys. Nil makes the
 	// warm-ups unavailable.
 	WarmRecords func(statement, name string) ([]assets.WarmRecord, error)
-	// Theme is the playing theme's name, "" when none.
+	// Theme is the first segment's name of the playing theme (currenttheme(1)), "" when none.
 	Theme func() string
 	// ThemeName is the playing theme's own name (currenttheme(2)).
 	ThemeName func() string

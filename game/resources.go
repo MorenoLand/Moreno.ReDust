@@ -510,6 +510,7 @@ func (r *Runtime) closeCast(name string) (uint16, error) {
 			row++
 			continue
 		}
+		r.loops.Stop(scripts.LoopKindActor, actor.Name)
 		r.forget(actor)
 		delete(r.actorSources, actor)
 		r.actors.Remove(actor.Name)
@@ -610,6 +611,7 @@ func (r *Runtime) closeShop(name string) (uint16, error) {
 			continue
 		}
 		prop, _ := r.props.Lookup(name)
+		r.loops.Stop(scripts.LoopKindProp, name)
 		r.forget(prop)
 		r.props.Delete(name)
 		delete(r.propSources, strings.ToLower(name))
