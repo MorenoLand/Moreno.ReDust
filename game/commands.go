@@ -113,7 +113,7 @@ func unpack(point uint32) image.Point { return image.Pt(int(int16(point>>16)), i
 
 // wire connects the statements to the running game.
 func (r *Runtime) wire() {
-	table := &scripts.GameHost{Actors: r.actors, Props: r.props, Loops: r.loops, Random: &r.random, StageVisible: 1}
+	table := &scripts.GameHost{Actors: r.actors, Props: r.props, Loops: r.loops, Random: &r.random, StageVisible: 1, FrameInterval: 3, PuppetParams: [8]int16{0, 0x80, 0xfa, 0xfb, 0x378, 0xc, 0, 0}}
 	table.Env = r.environment()
 	h := &host{GameHost: table}
 	r.host, r.scripts = table, scripts.NewInterpreter(h)
