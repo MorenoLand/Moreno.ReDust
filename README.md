@@ -19,7 +19,7 @@ go run .
 
 ## Playing
 
-Everything works as in the original. The arrow keys or W, A and D walk and turn, and the mouse does the rest. The skull on the main panel opens the options: sound level, SAVE, OPEN, QUIT, HELP, SUBTITLES, the three walking keys and CREDITS. Ctrl+0 to Ctrl+9 set the volume and Ctrl+Q quits.
+Everything works as in the original. The arrow keys or W, A and D walk and turn, and the mouse does the rest. The skull on the main panel opens the options: sound level, SAVE, OPEN, QUIT, HELP, SUBTITLES, the three walking keys and CREDITS. Ctrl+0 to Ctrl+9 set the volume and Ctrl+Q quits. The picture fills the whole window; F1 switches between that and the original 4:3 shape.
 
 SAVE and OPEN use an in-game file chooser in place of the Windows dialogs. Saved games are `.rtd` files. DUST and ReDust cannot read each other's saved games.
 

@@ -18,7 +18,7 @@ if ($Target -in @('all','pc')) {
 	try {
 		$env:GOOS='windows'
 		$env:GOARCH='amd64'
-		& go build -o (Join-Path $binPath 'redust.exe') .
+		& go build -ldflags='-H=windowsgui' -o (Join-Path $binPath 'redust.exe') .
 		if ($LASTEXITCODE -ne 0) { throw "Windows build failed with exit code $LASTEXITCODE" }
 	} finally {
 		if ($null -eq $previousGoOS) { Remove-Item Env:GOOS -ErrorAction SilentlyContinue } else { $env:GOOS=$previousGoOS }
