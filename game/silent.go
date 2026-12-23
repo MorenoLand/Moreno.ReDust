@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 
@@ -134,6 +135,24 @@ func (p *replay) step() error {
 		case "click":
 			in.press(true)
 			p.lifting = true
+		case "choose":
+			index := slices.IndexFunc(p.r.choiceTexts(), func(choice string) bool {
+				return strings.Contains(strings.ToLower(choice), strings.ToLower(action.Text))
+			})
+			if !p.waiting {
+				p.waiting, p.until = true, native.NativeTickMilliseconds()+action.Milliseconds
+			}
+			if index < 0 && int32(native.NativeTickMilliseconds()-p.until) < 0 {
+				return nil
+			}
+			if p.waiting = false; index < 0 {
+				err = fmt.Errorf("no choice %q in %q", action.Text, p.r.choiceTexts())
+				break
+			}
+			area := choiceArea(index)
+			in.move(area.Min.Add(area.Size().Div(2)))
+			in.press(true)
+			p.lifting = true
 		case "wait", "wait_until":
 			now := native.NativeTickMilliseconds()
 			if !p.waiting {
@@ -173,7 +192,7 @@ func (a silentAction) validate() error {
 		if a.Key == "" {
 			return fmt.Errorf("%s requires a key", a.Type)
 		}
-	case "type", "script":
+	case "type", "script", "choose":
 		if a.Text == "" {
 			return fmt.Errorf("%s requires text", a.Type)
 		}
@@ -219,7 +238,7 @@ func (r *Runtime) State() map[string]any {
 			actors[strings.ToLower(name)] = *actor
 		}
 	}
-	return map[string]any{"scriptGlobals": globals, "scriptProps": props, "scriptActors": actors, "set": strings.ToLower(r.currentSet()), "scene": strings.ToLower(r.sceneName()), "direction": r.direction(), "flat": strings.ToLower(r.flatName(r.flat)), "puppet": strings.ToLower(r.puppetName()), "choices": r.choiceTexts(), "movie": strings.ToLower(r.movieName), "theme": strings.ToLower(r.themeName), "cursor": r.cursor.get().name, "boxes": r.boxes, "running": r.running || len(r.queued) > 0, "failures": len(r.Failures)}
+	return map[string]any{"scriptGlobals": globals, "scriptProps": props, "scriptActors": actors, "set": strings.ToLower(r.currentSet()), "scene": strings.ToLower(r.sceneName()), "direction": r.direction(), "flat": strings.ToLower(r.flatName(r.flat)), "puppet": strings.ToLower(r.puppetName()), "choices": r.choiceTexts(), "movie": strings.ToLower(r.movieName), "movieFrame": r.movieFrame, "theme": strings.ToLower(r.themeName), "cursor": r.cursor.get().name, "boxes": r.boxes, "running": r.running || len(r.queued) > 0, "failures": len(r.Failures)}
 }
 
 // watched lists the state at dotted paths, separated by commas; without any it shows where the game is.

@@ -1,0 +1,64 @@
+{
+ "start": "sendtostage(gotointerior(\"store.set\"))\nglobal lookahead\nlookahead=1\npath(6,\"dust:checkers:\")\nopentrackfile(\"checkers.snd\")\npausewalk(\"all\",true)\npauseball(\"all\",true)\npauseloop(\"actor\",\"all\",true)\npauseloop(\"prop\",\"all\",true)\npauseloop(\"scene\",\"all\",true)\npauseloop(\"flat\",\"all\",true)\nscreentoblack(\"current\",30)\nblackscreen()\nsetvisible(false)\nclosestagefile()\nopenstagefile(\"checkers.flt\")\nopenshopfile(\"checkers.prp\")\ngotoflat(\"flat 0\")\nsendtostage(playcheckers())",
+ "actions": [
+  {
+   "type": "assert",
+   "expect": {
+    "scriptGlobals": {
+     "mainboard": "0 1 0 1 0 1 0 1 1 0 1 0 1 0 1 0 0 1 0 1 0 1 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1 0 -1 0 -1 0 -1 0 0 -1 0 -1 0 -1 0 -1 -1 0 -1 0 -1 0 -1 0 ",
+     "playerturn": 1
+    }
+   }
+  },
+  {
+   "type": "mouse_down",
+   "x": 153,
+   "y": 176
+  },
+  {
+   "type": "wait",
+   "milliseconds": 100
+  },
+  {
+   "type": "mouse_move",
+   "x": 182,
+   "y": 147
+  },
+  {
+   "type": "wait",
+   "milliseconds": 100
+  },
+  {
+   "type": "mouse_up",
+   "x": 182,
+   "y": 147
+  },
+  {
+   "type": "wait",
+   "milliseconds": 500
+  },
+  {
+   "type": "wait_until",
+   "milliseconds": 60000,
+   "expect": {
+    "scriptGlobals": {
+     "playerturn": 1
+    },
+    "running": false
+   }
+  },
+  {
+   "type": "assert",
+   "expect": {
+    "scriptGlobals": {
+     "gameover": 0
+    },
+    "failures": 0
+   }
+  },
+  {
+   "type": "snapshot",
+   "path": "bin/checkers-reply.png"
+  }
+ ]
+}

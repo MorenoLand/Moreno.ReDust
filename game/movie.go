@@ -231,6 +231,7 @@ func (p *moviePlayer) run(file string, index *int) (int, error) {
 			return 0, fmt.Errorf("frame %d: %w", *index, err)
 		}
 		frame := *index
+		p.r.movieFrame = frame
 		result, err := p.answer(file, row, index)
 		if err != nil {
 			return 0, err

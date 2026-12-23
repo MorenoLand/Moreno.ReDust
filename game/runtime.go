@@ -97,6 +97,7 @@ type Runtime struct {
 	lastFrame  uint32
 	passes     int32
 	movieName  string
+	movieFrame int
 	sending    int
 	reported   bool
 	running    bool

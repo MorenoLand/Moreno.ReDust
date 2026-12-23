@@ -845,6 +845,34 @@ func (h *GameHost) value(call *ScriptCall) (Record, int, uint16, error) {
 			distance, err := h.Env.Distance(actor)
 			return Record{Kind: 4, Data: uint32(distance)}, consumed, 0, err
 		}
+	case "actorhitbox":
+		// FUN_0040BD50: number 1 reads the z half-size and 2 the x and y one; "player" has its own box.
+		args, consumed, status, err := call.Args()
+		if err != nil || status != 0 {
+			return Record{}, 0, status, err
+		}
+		if len(args) != 2 {
+			return Record{}, 0, ScriptStatusMalformed, nil
+		}
+		if args[0].Kind != 3 || args[1].Kind != 4 {
+			return Record{}, 0, ScriptStatusWrongType, nil
+		}
+		box := [2]int16{}
+		if strings.EqualFold(args[0].Text, "player") {
+			if h.Props != nil {
+				box = h.Props.PlayerBox
+			}
+		} else {
+			actor, status := h.Actors.Lookup(args[0].Text)
+			if status != 0 {
+				return Record{}, 0, status, nil
+			}
+			box = [2]int16{actor.HitboxWidth, actor.HitboxSide}
+		}
+		if args[1].Int != 1 && args[1].Int != 2 {
+			return Record{}, 0, ScriptStatusWrongType, nil
+		}
+		return number(int32(box[args[1].Int-1]), consumed)
 	case "keyaborts":
 		return h.keyAbortsValue(call)
 	case "findfile":
